@@ -1,0 +1,22 @@
+{
+  "promptset_version": "zh-1.0",
+  "runs": [],
+  "sampling": {
+    "max_tokens": 512,
+    "n_samples": 8,
+    "seed_note_zh": "端点未声明支持 seed，故未发送该参数。可复现性因此受限，如实标注。",
+    "seed_policy": "not_sent",
+    "system_prompt": null,
+    "system_prompt_note_zh": "全馆统一不给 system prompt。这是采集协议第 2 条选定的那一边，所有展品一致。给了身份设定的对照组另设，不进主数据集。",
+    "temperature": 1.0,
+    "top_k": null,
+    "top_p": null
+  },
+  "session": {
+    "ended_at": "2026-12-06T14:58:50Z",
+    "failed": 2,
+    "ok": 0,
+    "skipped_existing": 0,
+    "started_at": "2026-12-06T14:58:21Z"
+  }
+}

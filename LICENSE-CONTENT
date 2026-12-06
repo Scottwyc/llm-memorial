@@ -1,0 +1,35 @@
+内容层许可说明
+================
+
+本文件不是许可全文，是许可指向与人类可读摘要。法律条文以下方链接里的官方文本为准。
+
+适用范围
+--------
+
+  content/          展签文案、导语、说明牌文字
+  site/assets/      站点视觉资产
+  site/ 下的版式    页面结构与排布方式（代码本身适用代码层许可，此处指视觉表达）
+  README.md 与文档  项目自述与策展论述
+
+许可：CC BY-NC-SA 4.0
+  Deed：https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+  法律文本：https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+你可以：复制、再分发、改编，用于非商业目的。
+你必须：署名，不得用于商业目的，改编作品必须以同样的许可发布。
+
+为什么内容层用 NC 而代码层不用
+------------------------------
+
+代码层选 AGPL-3.0，它保住复用与改的自由，但挡不住别人原样不改地把整站部署出去开服，
+因为 AGPL-13 那条网络服务的触发条件是 if you modify。指望代码层许可挡住整站复制是不可能的，
+没有任何开源许可做得到。
+
+真正拦得住整站复制的地方是内容层。策展文案、说明牌、站点视觉是本项目里最有价值也最容易被
+整体搬走的部分，这一层用 NC 的代价远小于在代码层用 NC 的代价。
+
+NC 的边界
+---------
+
+按 CC 官方口径，NC 的含义是 not primarily intended for or directed towards commercial
+advantage or monetary compensation。这个边界是模糊的，具体争议留给个案处理。
