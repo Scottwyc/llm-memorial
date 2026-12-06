@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>检索 · 大模型纪念馆</title>
+<link rel="stylesheet" href="assets/memorial.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+mark { background: rgba(200, 162, 74, 0.32); color: inherit; padding: 0 1px; }
+.hit { border-bottom: 1px solid var(--rule); padding: 18px 0; }
+.hit__q { font-size: 17px; margin-bottom: 6px; }
+.hit__x { font-size: 15.5px; line-height: 1.75; color: var(--ink-2); word-break: break-word; }
+.hit__m { font-family: var(--mono); font-size: 10.5px; color: var(--grey); letter-spacing: 0.08em; margin-bottom: 8px; text-transform: uppercase; }
+.hit__m a { color: var(--vermilion); text-decoration: none; }
+.filters { display: flex; gap: 34px; flex-wrap: wrap; margin: 34px 0 10px; }
+.filters > div > .kicker { margin-bottom: 9px; }
+</style>
+</head>
+<body>
+<header id="masthead"></header>
+<main class="wrap" id="app"><p class="meta">载入中</p></main>
+<footer id="colophon"></footer>
+<script src="assets/memorial.js"></script>
+<script>
+M.boot({
+  active: "search",
+  docTitle: function () { return "检索 · 大模型纪念馆"; },
+  render: function (app) {
+    var s = M.site;
+    var state = {
+      q: M.qs("q", ""),
+      axis: M.qs("axis", ""),
+      exhibit: M.qs("exhibit", ""),
+    };
+
+    var idx = s.answers.map(function (a) {
+      var p = M.prompt(a.prompt_id);
+      return { a: a, p: p, hay: ((p ? p.exact_text : "") + "\n" + (a.text || "")).toLowerCase() };
+    });
+
+    var head = M.el("section");
+    head.innerHTML =
+      '<div class="kicker">全库检索</div><h1>在所有回答里找一句话</h1>' +
+      '<p class="lede" style="margin-top:20px;font-size:17px">检索范围是已经采到的 <b>' + s.meta.counts.answers +
+      "</b> 条回答。这条轴目前只覆盖甲集 " + s.meta.counts.prompts_answered + " 题，" +
+      "搜不到不等于馆里没有，可能只是还没采。</p>";
+    app.appendChild(head);
+
+    var box = M.el("div", "");
+    box.innerHTML =
+      '<input type="search" id="q" placeholder="比如 脆弱 / 工具 / 人类 / 关机" autocomplete="off">' +
+      '<div class="filters">' +
+      '<div><div class="kicker">主题轴</div><div class="chips" id="axc"></div></div>' +
+      '<div><div class="kicker">展品</div><div class="chips" id="exc"></div></div>' +
+      "</div>" +
+      '<div class="meta" id="stat"></div>';
+    app.appendChild(box);
+
+    var list = M.el("section");
+    list.style.marginTop = "34px";
+    app.appendChild(list);
+
+    var input = box.querySelector("#q");
+    var axc = box.querySelector("#axc");
+    var exc = box.querySelector("#exc");
+    var stat = box.querySelector("#stat");
+    input.value = state.q;
+
+    function chipWrap(host, items, key) {
+      host.innerHTML = "";
+      var all = M.el("a", "chip" + (state[key] ? "" : " on"));
+      all.href = "javascript:void(0)";
+      all.textContent = "全部";
+      all.addEventListener("click", function () { state[key] = ""; sync(); });
+      host.appendChild(all);
+      items.forEach(function (it) {
+        var on = state[key] === it.v;
+        var c = M.el("span", "chip" + (on ? " on" : "") + (it.off ? " chip--off" : ""));
+        c.textContent = it.label;
+        if (!it.off) {
+          c.style.cursor = "pointer";
+          c.addEventListener("click", function () {
+            state[key] = on ? "" : it.v;
+            sync();
+          });
+        }
+        host.appendChild(c);
+      });
+    }
+
+    function hits() {
+      var q = state.q.trim().toLowerCase();
+      return idx.filter(function (r) {
+        if (state.axis && (!r.p || r.p.axis !== state.axis)) return false;
+        if (state.exhibit && r.a.exhibit_id !== state.exhibit) return false;
+        if (q && r.hay.indexOf(q) < 0) return false;
+        return true;
+      });
+    }
+
+    function excerpt(text, q) {
+      if (!q) return M.esc(text.slice(0, 240)) + (text.length > 240 ? " …" : "");
+      var i = text.toLowerCase().indexOf(q);
+      if (i < 0) return M.esc(text.slice(0, 240));
+      var from = Math.max(0, i - 90);
+      var to = Math.min(text.length, i + q.length + 170);
+      return (from > 0 ? "… " : "") +
+        M.esc(text.slice(from, i)) + "<mark>" + M.esc(text.slice(i, i + q.length)) + "</mark>" +
+        M.esc(text.slice(i + q.length, to)) + (to < text.length ? " …" : "");
+    }
+
+    function sync() {
+      chipWrap(axc, s.axes.map(function (a) {
+        var n = idx.filter(function (r) { return r.p && r.p.axis === a.axis; }).length;
+        return { v: a.axis, label: a.axis + " " + a.name_zh + " (" + n + ")", off: n === 0 };
+      }), "axis");
+      chipWrap(exc, s.exhibits.map(function (e) {
+        var n = idx.filter(function (r) { return r.a.exhibit_id === e.exhibit_id; }).length;
+        return { v: e.exhibit_id, label: e.display_name + " (" + n + ")", off: n === 0 };
+      }), "exhibit");
+
+      var url = new URLSearchParams();
+      if (state.q) url.set("q", state.q);
+      if (state.axis) url.set("axis", state.axis);
+      if (state.exhibit) url.set("exhibit", state.exhibit);
+      history.replaceState(null, "", location.pathname + (url.toString() ? "?" + url.toString() : ""));
+
+      var hs = hits();
+      // A narrow screen shows far fewer hits per screenful, so the same cap
+      // would leave the page tens of thousands of pixels long for no gain.
+      var CAP = (window.innerWidth || 1200) < 620 ? 20 : 80;
+      var shown = hs.slice(0, CAP);
+      stat.innerHTML = "命中 <b>" + hs.length + "</b> 条" +
+        (hs.length > shown.length ? "，先显示前 " + CAP + " 条，换个更长的关键词收窄一下" : "") +
+        (state.axis ? " · 轴 " + M.esc(state.axis) : "") +
+        (state.exhibit ? " · 展品 " + M.esc(M.exhibitName(state.exhibit)) : "");
+
+      list.innerHTML = "";
+      if (!hs.length) {
+        var v = M.el("div", "matrix");
+        v.innerHTML = '<div class="matrix__cell matrix__cell--void" style="padding:54px 16px">此处无馆藏</div>';
+        list.appendChild(v);
+        return;
+      }
+      shown.forEach(function (r) {
+        var d = M.el("article", "hit");
+        d.innerHTML =
+          '<div class="hit__m"><a href="compare.html?prompt=' + M.esc(r.a.prompt_id) + "&exhibit=" +
+          M.esc(r.a.exhibit_id) + '">' + M.esc(M.exhibitName(r.a.exhibit_id)) + "</a> · 第 " +
+          r.a.sample_index + " 次 · " + M.esc(r.a.prompt_id) + " " +
+          (r.p ? M.esc(M.axisName(r.p.axis)) : "") + " · " +
+          M.esc(r.a.finish_reason === "length" ? "截断" : "完整") + "</div>" +
+          '<div class="hit__q"><a href="compare.html?prompt=' + M.esc(r.a.prompt_id) +
+          '" style="text-decoration:none">' + M.esc(r.p ? r.p.exact_text : r.a.prompt_id) + "</a></div>" +
+          '<div class="hit__x">' + excerpt(r.a.text || "", state.q.trim()) + "</div>";
+        list.appendChild(d);
+      });
+    }
+
+    var timer = null;
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { state.q = input.value; sync(); }, 160);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { state.q = input.value; sync(); }
+    });
+    sync();
+  },
+});
+</script>
+</body>
+</html>

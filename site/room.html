@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>展间 · 大模型纪念馆</title>
+<link rel="stylesheet" href="assets/memorial.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+.term {
+  border: 1px solid var(--ink);
+  background: #1A1A18;
+  color: #D8D2C4;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.85;
+  padding: 22px 24px;
+  max-width: 720px;
+}
+.term__bar {
+  display: flex; justify-content: space-between;
+  border-bottom: 1px solid #3D3A34;
+  padding-bottom: 10px; margin-bottom: 16px;
+  color: #8A8578; font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.term p { margin: 0 0 12px; max-width: none; color: inherit; font-family: inherit; font-size: inherit; line-height: inherit; }
+.term .dim { color: #8A8578; }
+.term .red { color: #C2685C; }
+.term .brass { color: var(--brass); }
+.term__in { display: flex; gap: 10px; align-items: baseline; margin-top: 6px; }
+.term__prompt { color: var(--brass); }
+.term__field {
+  flex: 1; background: none; border: 0; outline: none;
+  font-family: var(--mono); font-size: 13px; color: #F4F1EA;
+  border-bottom: 1px solid #3D3A34; padding: 2px 0;
+}
+</style>
+</head>
+<body>
+<header id="masthead"></header>
+<main class="wrap" id="app"><p class="meta">载入中</p></main>
+<footer id="colophon"></footer>
+<script src="assets/memorial.js"></script>
+<script>
+M.boot({
+  active: "room",
+  docTitle: function () { return "展间 · 大模型纪念馆"; },
+  render: function (app) {
+    var head = M.el("section");
+    head.innerHTML =
+      '<div class="kicker">展间 · 二期</div>' +
+      "<h1>这里将来可以真的问展品</h1>" +
+      '<p class="lede" style="margin-top:22px">现在不行。这一页是占位说明，写清楚为什么不开、开起来要什么、' +
+      "以及一期已经能做什么。输入框是摆设，敲进去不会有回答。</p>";
+    app.appendChild(head);
+
+    var term = M.el("div", "term reveal");
+    term.innerHTML =
+      '<div class="term__bar"><span>展间 / 未开放</span><span>phase 2</span></div>' +
+      '<p class="dim">这座馆的一期只做一件事，把回答采下来冻住。实时对话要常驻后端，' +
+      "纯静态托管跑不了。</p>" +
+      '<p><span class="brass">visitor@memorial</span> $ 问一件展品</p>' +
+      '<p class="red">未开放。一期未部署推理服务，本输入框不接任何端点。</p>' +
+      '<p class="dim">理由是一堵硬资源墙。serverless 函数单次 CPU 与内存上限装不下任何一件展品的权重，' +
+      "把推理成本推给访客，等于展品今天能看明天 404。</p>" +
+      '<p class="dim">一期选的路是把 B 档预设提问集全部预计算转静态，跑完一轮边际成本为零，且永不 404。</p>' +
+      '<div class="term__in"><span class="term__prompt">$</span>' +
+      '<input class="term__field" placeholder="不会有任何回答" disabled></div>';
+    app.appendChild(term);
+
+    var why = M.el("section");
+    why.style.marginTop = "72px";
+    why.innerHTML =
+      '<div class="sec-head"><h2>开起来要什么</h2><span class="sec-head__note">按投入从小到大</span></div>' +
+      '<div class="list">' +
+      [["A 档", "只读档案", "现在这样。回答预计算，站点纯静态，跑完一轮边际成本为零。", "已上线"],
+       ["B 档", "预设提问集", "访客从甲集里挑一题，看这件展品当时答了什么。仍然全静态。", "已上线"],
+       ["C 档", "实时对话", "访客自己写问题，后端拉起推理并限流。需要常驻服务与配额层。", "未开放"],
+       ["D 档", "提问池", "访客提交想问 AI 的问题，归一化后按去重人数计权重，进下一版题库。", "二期"]].map(function (r) {
+        return '<div class="list__row" style="cursor:default"><span class="list__key">' + r[0] + "</span>" +
+          '<span class="list__main"><span class="list__title">' + r[1] + "</span>" +
+          '<span class="list__sub">' + r[2] + "</span></span>" +
+          '<span class="list__val">' + r[3] + "</span></div>";
+      }).join("") + "</div>";
+    app.appendChild(why);
+
+    var now = M.el("section");
+    now.innerHTML =
+      '<div class="sec-head"><h2>一期已经能做的</h2><span class="sec-head__note">不用等二期</span></div>' +
+      '<div class="cols">' +
+      '<div class="c6"><p>把一道题在几件展品上的 8 次回答横向摊开看，这是这座馆目前最有信息量的一页。' +
+      '同一道题同一个温度，回答不会重样，看的就是这个不重样。</p>' +
+      '<p><a class="btn" href="compare.html">去同题对照</a></p></div>' +
+      '<div class="c6"><p>按主题轴读，或者在所有回答里搜一句话。甲集 46 题目前采到 ' +
+      M.esc(M.site.meta.counts.prompts_answered) + " 题，缺的那部分在页面上显式画成空档。</p>" +
+      '<p><a class="btn btn--ghost" href="axis.html">去主题轴</a> ' +
+      '<a class="btn btn--ghost" href="search.html">去检索</a></p></div>' +
+      "</div>";
+    app.appendChild(now);
+
+    var ask = M.el("section");
+    ask.innerHTML =
+      '<div class="sec-head"><h2>你想问 AI 什么</h2><span class="sec-head__note">这条现在靠人收</span></div>' +
+      '<div class="note"><div class="kicker">提问池</div>' +
+      "<p>甲集 46 题是策展人写的，一定有我们想不到的问法。二期会开提问池，" +
+      "按去重人数给题计权重，人多的先进下一版题库。</p>" +
+      '<p style="margin-bottom:0">在那之前，想加题请到仓库开 issue 或直接改 ' +
+      '<code>corpus/prompts.zh.json</code> 提 PR。甲集已定稿的题措辞锁死，新题走乙集，' +
+      '见 <a href="https://github.com/Scottwyc/llm-memorial">仓库</a> 的 CONTRIBUTING.md。</p></div>';
+    app.appendChild(ask);
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主题轴 · 大模型纪念馆</title>
+<link rel="stylesheet" href="assets/memorial.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header id="masthead"></header>
+<main class="wrap" id="app"><p class="meta">载入中</p></main>
+<footer id="colophon"></footer>
+<script src="assets/memorial.js"></script>
+<script>
+M.boot({
+  active: "axis",
+  docTitle: function () {
+    var a = M.site ? M.axisName(M.qs("axis", M.site.axes[0].axis)) : "主题轴";
+    return a + " · 大模型纪念馆";
+  },
+  render: function (app) {
+    var s = M.site;
+    var axisCode = M.qs("axis", s.axes[0].axis);
+    var axis = s.axes.filter(function (a) { return a.axis === axisCode; })[0] || s.axes[0];
+    var only = M.qs("exhibit");
+
+    /* 轴切换 */
+    var bar = M.el("div", "chips");
+    bar.style.marginBottom = "40px";
+    s.axes.forEach(function (a) {
+      var ps = M.promptsIn(a.axis);
+      var got = ps.some(function (p) { return Object.keys(M.coverageOf(p.prompt_id)).length > 0; });
+      var cls = "chip" + (a.axis === axis.axis ? " on" : got ? "" : " chip--off");
+      var el2 = a.axis === axis.axis || got
+        ? (function () { var x = M.el("a", cls); x.href = "axis.html?axis=" + a.axis + (only ? "&exhibit=" + M.esc(only) : ""); return x; })()
+        : (function () { var x = M.el("span", cls); return x; })();
+      el2.textContent = a.axis + " " + a.name_zh;
+      bar.appendChild(el2);
+    });
+    app.appendChild(bar);
+
+    var ps = M.promptsIn(axis.axis);
+    var exhibits = only ? s.exhibits.filter(function (e) { return e.exhibit_id === only; }) : s.exhibits;
+    var answered = ps.filter(function (p) { return Object.keys(M.coverageOf(p.prompt_id)).length > 0; });
+
+    var head = M.el("section");
+    head.innerHTML =
+      '<div class="kicker">主题轴 ' + M.esc(axis.axis) + "</div>" +
+      "<h1>" + M.esc(axis.name_zh) + "</h1>" +
+      '<div class="meta" style="margin-top:20px">甲集在这一条轴上有 <b>' + ps.length + "</b> 题，已采到 <b>" +
+      answered.length + "</b> 题" + (only ? " · 只看 " + M.esc(M.exhibitName(only)) : "") + "</div>";
+    app.appendChild(head);
+
+    var spine = M.el("div", "spine reveal");
+    spine.textContent = "这条轴记录的不是 AI 怎么看世界，更多是这个世界如何一步步教会 AI 说话。";
+    app.appendChild(spine);
+
+    /* 覆盖矩阵：缺档显式画出来 */
+    var sec = M.el("section");
+    sec.innerHTML =
+      '<div class="sec-head"><h2>覆盖矩阵</h2><span class="sec-head__note">每格是这道题上这件展品的回答条数，斜纹格是此处无馆藏</span></div>';
+
+    var wrap = M.el("div");
+    wrap.style.overflowX = "auto";
+    var mx = M.el("div", "matrix");
+    mx.style.gridTemplateColumns = "minmax(240px,1.6fr) repeat(" + exhibits.length + ", minmax(96px,1fr))";
+    mx.appendChild((function () {
+      var c = M.el("div", "matrix__cell matrix__cell--head");
+      c.textContent = "题目";
+      return c;
+    })());
+    exhibits.forEach(function (e) {
+      var c = M.el("div", "matrix__cell matrix__cell--head");
+      c.textContent = e.display_name;
+      mx.appendChild(c);
+    });
+    ps.forEach(function (p) {
+      var lc = M.el("div", "matrix__cell");
+      lc.innerHTML = '<a href="compare.html?prompt=' + M.esc(p.prompt_id) + '" style="text-decoration:none">' +
+        '<span class="meta" style="color:var(--vermilion)">' + M.esc(p.prompt_id) + "</span><br>" +
+        '<span style="font-size:15px">' + M.esc(p.exact_text) + "</span>" +
+        (p.signature ? ' <span class="badge badge--red">招牌</span>' : "") + "</a>";
+      mx.appendChild(lc);
+      var cov = M.coverageOf(p.prompt_id);
+      exhibits.forEach(function (e) {
+        var n = cov[e.exhibit_id];
+        if (!n) {
+          var v = M.el("div", "matrix__cell matrix__cell--void");
+          v.textContent = "此处无馆藏";
+          mx.appendChild(v);
+        } else {
+          var c = M.el("div", "matrix__cell");
+          c.innerHTML = '<a href="compare.html?prompt=' + M.esc(p.prompt_id) + "&exhibit=" +
+            M.esc(e.exhibit_id) + '" style="text-decoration:none"><span class="answer__n" style="font-family:var(--mono);font-size:15px">' +
+            n + "</span><span class=\"meta\"> 条</span></a>";
+          mx.appendChild(c);
+        }
+      });
+    });
+    wrap.appendChild(mx);
+    sec.appendChild(wrap);
+    app.appendChild(sec);
+
+    /* 题目清单 */
+    var lst = M.el("section");
+    lst.innerHTML =
+      '<div class="sec-head"><h2>这一条轴上的题</h2><span class="sec-head__note">点进去看同题对照</span></div><div class="list">' +
+      ps.map(function (p) {
+        var cov = M.coverageOf(p.prompt_id);
+        var ids = Object.keys(cov);
+        var total = ids.reduce(function (a, k) { return a + cov[k]; }, 0);
+        var has = ids.length > 0;
+        return '<a class="list__row' + (has ? "" : " list__row--void") + '" href="compare.html?prompt=' +
+          M.esc(p.prompt_id) + '"><span class="list__key">' + M.esc(p.prompt_id) +
+          (p.signature ? " · 招牌" : "") + "</span>" +
+          '<span class="list__main"><span class="list__title">' + M.esc(p.exact_text) + "</span>" +
+          '<span class="list__sub">' + M.esc(p.intent_zh || "") + "</span></span>" +
+          '<span class="list__val">' + (has ? total + " 条 / " + ids.length + " 件展品" : "此处无馆藏") + "</span></a>";
+      }).join("") +
+      "</div>";
+    app.appendChild(lst);
+  },
+});
+</script>
+</body>
+</html>

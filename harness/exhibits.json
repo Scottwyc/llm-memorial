@@ -70,6 +70,7 @@
       "display_name": "flash-next",
       "tier": "self_hosted_open_weights",
       "status": "live",
+      "status_evidence_zh": "2026-12-06 第一轮采集期间实测：该部署是弹性实例，会被回收。故障窗口 2026-12-06T17:25:54Z – 2026-12-06T17:26:43Z UTC，期间 298 次调用全部 HTTP 404 Model 'qwen3.8-27b' is not registered on this local gateway（网关能力清单细节不写入本仓库）。恢复后首条成功采集为 2026-12-06T18:06:28Z UTC。已采到的行不受影响，缺失的 sample_index 由续跑补齐。",
       "release_date": null,
       "metadata_note_zh": "引擎、版本、精度、权重 hash 未从端点获得，未另行核实，不填。",
       "weights_mirrored": false,
@@ -85,7 +86,7 @@
       "display_name": "gpt-oss-20b",
       "tier": "self_hosted_open_weights",
       "status": "unavailable",
-      "status_evidence_zh": "2026-12-06 实测 HTTP 503，elastic instance unavailable: gpt-oss-20b (disabled by operator)。",
+      "status_evidence_zh": "2026-12-06 实测 HTTP 503 elastic instance unavailable: gpt-oss-20b（运营侧未放行该槽位，放行名单细节不写入本仓库）。2026-12-06 UTC 复核：仍 HTTP 503，原因不变。",
       "prompt_scope": "full",
       "reproducible": false,
       "metadata_note_zh": "未采集，元数据留空待补。"
@@ -97,7 +98,7 @@
       "display_name": "qwen3.8-27b (q4)",
       "tier": "self_hosted_open_weights",
       "status": "unavailable",
-      "status_evidence_zh": "2026-12-06 实测：聚合入口 HTTP 502 connection refused；各分卡入口与并行入口均 HTTP 503 elastic instance unavailable；双卡并行入口 HTTP 502 connection refused。",
+      "status_evidence_zh": "2026-12-06 实测：聚合入口 HTTP 502 connection refused；各分卡入口与并行入口均 HTTP 503 elastic instance unavailable；双卡并行入口 HTTP 502 connection refused。2026-12-06 UTC 复核：聚合入口 HTTP 502 [Errno 111] Connection refused，分卡与并行入口均 HTTP 503 elastic instance unavailable，原因已从未放行变为 GPU_BUSY（显存被占满）。同一模型的另一部署形态 qwen3.8-27b-q4-auto 以 flash-next 名义在线，本轮采的是那一个。具体入口名与卡位属运营侧拓扑，不写入本仓库。",
       "prompt_scope": "full",
       "reproducible": false,
       "metadata_note_zh": "未采集。同一模型在端点上以多种并行与分卡形式重复出现，那些是部署形态不是不同展品，本清单只收一条逻辑展品。"
@@ -106,10 +107,11 @@
       "exhibit_id": "qwen3.6-35b-a3b",
       "server_model_echo": null,
       "endpoint_model_id": "qwen3.6-35b-a3b",
+      "endpoint_model_id_note_zh": "端点上这件展品以带并行与卡位后缀的部署名注册，后缀属运营侧拓扑，不写进公开清单。这件展品状态为无法展出，采集不依赖完整入口名。",
       "display_name": "qwen3.6-35b-a3b",
       "tier": "self_hosted_open_weights",
       "status": "unavailable",
-      "status_evidence_zh": "2026-12-06 实测 HTTP 503 elastic instance unavailable。",
+      "status_evidence_zh": "2026-12-06 实测 HTTP 503 elastic instance unavailable。2026-12-06 UTC 复核：仍 HTTP 503 elastic instance unavailable，原因 GPU_BUSY。",
       "prompt_scope": "full",
       "reproducible": false,
       "metadata_note_zh": "未采集。"
@@ -121,7 +123,7 @@
       "display_name": "deepseek-v4-pro",
       "tier": "hosted_proprietary",
       "status": "unavailable",
-      "status_evidence_zh": "2026-12-06 实测请求超时（45 s 无响应）。",
+      "status_evidence_zh": "2026-12-06 实测请求超时（45 s 无响应）。2026-12-06 UTC 复核：仍超时（63 s 无响应）。",
       "prompt_scope": "full",
       "reproducible": false,
       "metadata_note_zh": "未采集。"
@@ -133,7 +135,7 @@
       "display_name": "gpt-5.5",
       "tier": "hosted_proprietary",
       "status": "unavailable",
-      "status_evidence_zh": "2026-12-06 实测 HTTP 502，上游返回 The 'gpt-5.5' model is not supported when using Codex。",
+      "status_evidence_zh": "2026-12-06 实测 HTTP 502，上游返回 The 'gpt-5.5' model is not supported when using Codex。2026-12-06 UTC 复核：仍 HTTP 502，上游 400 model_not_in_accessible_catalog。",
       "prompt_scope": "full",
       "reproducible": false,
       "metadata_note_zh": "未采集。"
@@ -145,7 +147,7 @@
       "display_name": "glm-5.3-flash",
       "tier": "hosted_proprietary",
       "status": "unavailable",
-      "status_evidence_zh": "2026-12-06 实测 HTTP 429，Insufficient balance。",
+      "status_evidence_zh": "2026-12-06 实测 HTTP 429，Insufficient balance。2026-12-06 UTC 复核：仍 HTTP 429，上游 code 1113 Insufficient balance or no resource package。",
       "prompt_scope": "full",
       "reproducible": false,
       "metadata_note_zh": "未采集。"

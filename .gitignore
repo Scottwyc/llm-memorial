@@ -4,3 +4,13 @@ __pycache__/
 site/_dev/
 *.log
 .env
+
+# Raw failure rows quote operator-side infrastructure detail (host names, GPU
+# slots, internal ports). What ships is the aggregate in data/site.json, built
+# by harness/build_data.py. Keep the raw rows off the public branch.
+data/failures.jsonl
+
+# Site-specific deny literals for the redaction gate. The gate's own source
+# must not publish the names it exists to protect.
+harness/denypatterns.local.txt
+

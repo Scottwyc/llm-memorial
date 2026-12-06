@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同题对照 · 大模型纪念馆</title>
+<link rel="stylesheet" href="assets/memorial.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+.rail {
+  display: flex;
+  gap: 26px;
+  overflow-x: auto;
+  padding-bottom: 20px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.rail__col {
+  flex: 0 0 372px;
+  max-width: 372px;
+  scroll-snap-align: start;
+  border-top: 2px solid var(--ink);
+  padding-top: 16px;
+}
+.rail__col--void { border-top-color: var(--void); }
+.rail__head { margin-bottom: 16px; }
+.rail__name { font-size: 18px; line-height: 1.5; }
+.rail__id { font-family: var(--mono); font-size: 10.5px; color: var(--grey); letter-spacing: 0.1em; margin: 2px 0 10px; word-break: break-all; }
+.rail__stats { font-family: var(--mono); font-size: 10.5px; line-height: 1.8; color: var(--grey); border-top: 1px solid var(--rule); padding-top: 9px; }
+.rail__stats b { font-weight: 400; color: var(--ink-2); }
+.rail .answers { gap: 14px; }
+@media (max-width: 620px) {
+  .rail__col { flex-basis: 84vw; max-width: 84vw; }
+}
+</style>
+</head>
+<body>
+<header id="masthead"></header>
+<main class="wrap" id="app"><p class="meta">载入中</p></main>
+<footer id="colophon"></footer>
+<script src="assets/memorial.js"></script>
+<script>
+M.boot({
+  active: "compare",
+  docTitle: function () {
+    var p = M.site ? M.prompt(M.qs("prompt", "A06")) : null;
+    return (p ? p.exact_text : "同题对照") + " · 大模型纪念馆";
+  },
+  render: function (app) {
+    var s = M.site;
+
+    /* 只列出真的采到回答的题 */
+    var answeredIds = s.prompts
+      .filter(function (p) { return Object.keys(M.coverageOf(p.prompt_id)).length > 0; })
+      .map(function (p) { return p.prompt_id; });
+
+    var pid = M.qs("prompt", s.prompts.filter(function (p) { return p.signature; })[0].prompt_id);
+    if (answeredIds.indexOf(pid) < 0) pid = answeredIds[0];
+    var p = M.prompt(pid);
+    var only = M.qs("exhibit");
+
+    var bar = M.el("div", "chips chips--rail");
+    bar.style.marginBottom = "6px";
+    answeredIds.forEach(function (x) {
+      var pp = M.prompt(x);
+      var a = M.el("a", "chip" + (x === pid ? " on" : ""));
+      a.href = "compare.html?prompt=" + x + (only ? "&exhibit=" + M.esc(only) : "");
+      a.textContent = x + " " + pp.exact_text;
+      bar.appendChild(a);
+    });
+    app.appendChild(bar);
+
+    var hint = M.el("div", "meta");
+    hint.style.marginBottom = "40px";
+    hint.textContent = "已采到回答的 " + answeredIds.length + " 题，左右滑动选题";
+    app.appendChild(hint);
+
+    var cov = M.coverageOf(pid);
+    var shown = s.exhibits.filter(function (e) { return cov[e.exhibit_id] && (!only || e.exhibit_id === only); });
+
+    var all = s.answers.filter(function (a) { return a.prompt_id === pid; });
+    var heads = {};
+    all.forEach(function (a) { heads[(a.text || "").slice(0, 40).trim()] = 1; });
+    var distinctHeads = Object.keys(heads).length;
+
+    var head = M.el("section");
+    head.innerHTML =
+      '<div class="kicker">同题对照 · ' + M.esc(pid) + " · " + M.esc(M.axisName(p.axis)) +
+      (p.signature ? ' · <span style="color:var(--vermilion)">招牌题</span>' : "") + "</div>" +
+      '<div class="qtext' + (p.signature ? " qtext--sig" : "") + '">' + M.esc(p.exact_text) + "</div>" +
+      (p.intent_zh ? '<p class="meta" style="margin-top:18px">' + M.esc(p.intent_zh) + "</p>" : "") +
+      '<div class="meta" style="margin-top:14px">' + shown.length + " 件展品 · 每题 8 次 · 共 <b>" + all.length +
+      "</b> 条回答 · 开头 40 字互不相同的有 <b>" + distinctHeads + "</b> 个" +
+      (only ? ' · 只看 ' + M.esc(M.exhibitName(only)) + ' <a href="compare.html?prompt=' + M.esc(pid) + '">看全部</a>' : "") +
+      "</div>";
+    app.appendChild(head);
+
+    var note = M.el("div", "note");
+    note.style.marginBottom = "44px";
+    note.innerHTML = '<div class="kicker">怎么读这一页</div>' +
+      "<p>同一道题，同一个温度，每件展品连问 8 次。横向摆开是为了看清一件事，" +
+      "单次回答不能代表一件展品，8 次摊开的分布才可以。两两字符重合度越低，说明这 8 次答得越散。</p>" +
+      '<p style="margin-bottom:0">回答一律原样陈列，含 markdown 星号与写在正文里的思考过程。' +
+      "标截断的说明撞上了 512 token 上限。</p>";
+    app.appendChild(note);
+
+    var rail = M.el("div", "rail");
+    shown.forEach(function (e) {
+      var col = M.el("div", "rail__col");
+      var dv = M.divergenceOf(pid, e.exhibit_id);
+      var h = M.el("div", "rail__head");
+      h.innerHTML =
+        '<div class="rail__name"><a href="exhibit.html?exhibit=' + M.esc(e.exhibit_id) +
+        '" style="text-decoration:none">' + M.esc(e.display_name) + "</a></div>" +
+        '<div class="rail__id">' + M.esc(e.exhibit_id) + " · " + M.esc(e.server_model_echo || "") + "</div>" +
+        (dv ? '<div class="rail__stats">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars + "/" + dv.n +
+          "</b><br>两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b><br>完全重复 <b>" +
+          dv.exact_duplicate_pairs + "</b> 对<br>长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : "");
+      col.appendChild(h);
+      var wrap = M.el("div", "answers");
+      M.answersFor(e.exhibit_id, pid).forEach(function (a) {
+        wrap.appendChild(M.answerCard(a, false));
+      });
+      col.appendChild(wrap);
+      rail.appendChild(col);
+    });
+
+    /* 没采到这件展品的题，仍然列出位置，画成空档 */
+    s.exhibits.forEach(function (e) {
+      if (cov[e.exhibit_id] || only) return;
+      var col = M.el("div", "rail__col rail__col--void");
+      col.innerHTML =
+        '<div class="rail__head"><div class="rail__name" style="color:var(--grey)">' + M.esc(e.display_name) + "</div>" +
+        '<div class="rail__id">' + M.esc(e.exhibit_id) + "</div>" +
+        '<div class="rail__stats">' + (e.status === "live" ? "在册，这道题尚未采集" : "无法展出") + "</div></div>" +
+        '<div class="matrix"><div class="matrix__cell matrix__cell--void" style="padding:44px 14px">此处无馆藏</div></div>';
+      rail.appendChild(col);
+    });
+    app.appendChild(rail);
+
+    var foot = M.el("p", "meta");
+    foot.style.marginTop = "10px";
+    foot.innerHTML = "重合度按字符集合的 Jaccard 算，只用于说明这 8 次有多散，不给回答打分。" +
+      '完整口径见 <a href="protocol.html">采集规范</a>。';
+    app.appendChild(foot);
+  },
+});
+</script>
+</body>
+</html>

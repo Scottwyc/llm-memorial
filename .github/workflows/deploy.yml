@@ -20,15 +20,58 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Only site.json ships. The data/ directory also holds raw failure rows
+      # quoting operator-side infrastructure detail, and the raw answer rows
+      # are already embedded in site.json, so copying the whole directory
+      # would publish both the duplicate and the parts that must not go out.
       - name: Assemble site
         run: |
-          mkdir -p public
+          mkdir -p public/data
           cp -r site/. public/
           rm -rf public/_dev
-          mkdir -p public/data
-          cp -r data/. public/data/
+          cp data/site.json public/data/site.json
           test -f public/index.html
           test -f public/data/site.json
+
+      - name: Check data contract
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("public/data/site.json", encoding="utf-8"))
+          need = ["meta", "axes", "prompts", "exhibits", "answers",
+                  "runs", "coverage", "divergence"]
+          missing = [k for k in need if k not in d]
+          if missing:
+              sys.exit("site.json missing keys: %s" % missing)
+          c = d["meta"]["counts"]
+          if c["answers"] < 1 or c["exhibits_collected"] < 1:
+              sys.exit("site.json has no content: %s" % c)
+          for a in d["answers"]:
+              if not a.get("text"):
+                  sys.exit("answer row with empty text: %s" % a)
+          print("contract ok answers=%d exhibits=%d prompts=%d"
+                % (c["answers"], c["exhibits_collected"], c["prompts_answered"]))
+          PY
+
+      # Structural patterns only. A workflow file that names the private hosts
+      # it is guarding would itself be the leak; named literals are checked by
+      # harness/build_data.py using a gitignored local list.
+      - name: Redaction gate
+        run: |
+          set -e
+          if grep -rniE '127\.0\.0\.1|0\.0\.0\.0|localhost:|/home/[a-z]|/Users/[a-z]|[A-Za-z]:\\Users' public/ ; then
+            echo "::error::public/ contains local infrastructure detail"
+            exit 1
+          fi
+          if grep -rn 'data/failures' public/ ; then
+            echo "::error::public/ references the raw failure rows"
+            exit 1
+          fi
+          echo "redaction gate ok"
 
       - uses: actions/configure-pages@v4
 

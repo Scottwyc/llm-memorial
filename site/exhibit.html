@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>展品 · 大模型纪念馆</title>
+<link rel="stylesheet" href="assets/memorial.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header id="masthead"></header>
+<main class="wrap" id="app"><p class="meta">载入中</p></main>
+<footer id="colophon"></footer>
+<script src="assets/memorial.js"></script>
+<script>
+M.boot({
+  active: "exhibit",
+  docTitle: function () {
+    var e = M.exhibit(M.qs("exhibit"));
+    return (e ? e.display_name : "展品") + " · 大模型纪念馆";
+  },
+  render: function (app) {
+    var s = M.site;
+    var id = M.qs("exhibit");
+    var ex = id ? M.exhibit(id) : null;
+
+    if (!ex) {
+      var pick = M.el("section");
+      pick.innerHTML =
+        '<div class="kicker">选一件展品</div><h1 style="margin-bottom:30px">展柜</h1><div class="list">' +
+        s.exhibits.map(function (e) {
+          return '<a class="list__row' + (e.answer_count ? "" : " list__row--void") +
+            '" href="exhibit.html?exhibit=' + M.esc(e.exhibit_id) + '">' +
+            '<span class="list__key">' + (e.answer_count ? "在展" : "无法展出") + "</span>" +
+            '<span class="list__main"><span class="list__title">' + M.esc(e.display_name) + "</span>" +
+            '<span class="list__sub">' + M.esc(e.exhibit_id) + "</span></span>" +
+            '<span class="list__val">' + (e.answer_count ? e.answer_count + " 条回答" : "无馆藏") + "</span></a>";
+        }).join("") +
+        "</div>";
+      app.appendChild(pick);
+      return;
+    }
+
+    var idx = s.exhibits.indexOf(ex);
+    var acc = "ACC 2026." + ("00" + (idx + 1)).slice(-3);
+    var run = (s.runs || []).filter(function (r) { return r.exhibit_id === ex.exhibit_id; })[0] || {};
+
+    var head = M.el("section");
+    head.innerHTML =
+      '<div class="kicker"><a href="exhibit.html" style="text-decoration:none;color:inherit">展柜</a> / ' +
+      M.esc(ex.exhibit_id) + "</div>";
+    app.appendChild(head);
+
+    var grid = M.el("div", "cols");
+
+    /* ---- 展签 ---- */
+    var plaque = M.el("aside", "plaque c4 sticky");
+    plaque.innerHTML =
+      '<div class="plaque__acc">' + acc + "</div>" +
+      '<div class="plaque__title">' + M.esc(ex.display_name) + "</div>" +
+      '<div class="plaque__sub">' + M.esc(ex.exhibit_id) + "</div>" +
+      "<p style=\"font-size:14.5px;line-height:1.8;color:var(--ink-2)\">" +
+      (ex.tier === "self_hosted_open_weights"
+        ? "开放权重展品。理论上可以把权重取回来自己跑，本馆目前没做到。"
+        : "托管闭源展品。本馆只拿到接口返回的内容，拿不到权重，也拿不到运行环境。") +
+      "</p>" +
+      "<hr>" +
+      '<dl class="meta-grid">' +
+      "<dt>状态</dt><dd>" + M.statusBadge(ex) + "</dd>" +
+      "<dt>类别</dt><dd>" + M.esc(ex.tier) + "</dd>" +
+      "<dt>发布日期</dt><dd>" + M.dash(ex.release_date ? M.day(ex.release_date) : null) + "</dd>" +
+      "<dt>服务端回显</dt><dd>" + M.dash(ex.server_model_echo, "无回显") + "</dd>" +
+      "<dt>端点模型名</dt><dd>" + M.dash(ex.endpoint_model_id, "无") + "</dd>" +
+      "<dt>引擎</dt><dd>" + M.dash(run.engine, "端点不报") + "</dd>" +
+      "<dt>引擎版本</dt><dd>" + M.dash(run.engine_version, "端点不报") + "</dd>" +
+      "<dt>精度</dt><dd>" + M.dash(run.precision, "端点不报") + "</dd>" +
+      "<dt>权重 SHA-256</dt><dd>" + M.dash(null, "未记录") + "</dd>" +
+      "<dt>权重已镜像</dt><dd>" + M.esc(ex.weights_mirrored === true ? "是" : "否") + "</dd>" +
+      "<dt>可复现</dt><dd>" + M.reproBadge(ex) + "</dd>" +
+      "<dt>馆藏回答</dt><dd>" + (ex.answer_count ? ex.answer_count + " 条，覆盖 " + ex.answered_prompt_ids.length + " 题" : "无馆藏") + "</dd>" +
+      "</dl>" +
+      "<hr>" +
+      '<div class="meta">采样参数<br>' +
+      "temperature <b>" + M.esc(run.temperature === undefined ? "未记录" : run.temperature) + "</b>" +
+      " · max_tokens <b>" + M.esc(run.max_tokens === undefined ? "未记录" : run.max_tokens) + "</b>" +
+      " · 每题 <b>" + M.esc(run.n_samples === undefined ? "未记录" : run.n_samples) + "</b> 次" +
+      "<br>top_p <b>" + M.dash(run.top_p, "未发送") + "</b>" +
+      " · top_k <b>" + M.dash(run.top_k, "未发送") + "</b>" +
+      "<br>seed <b>" + M.esc(run.seed_policy || "未记录") + "</b>" +
+      " · system prompt <b>" + M.dash(run.system_prompt, "未发送") + "</b>" +
+      "</div>";
+    grid.appendChild(plaque);
+
+    /* ---- 右侧 ---- */
+    var body = M.el("div", "c8");
+
+    if (ex.status !== "live") {
+      var down = M.el("div", "note note--red");
+      down.innerHTML =
+        '<div class="kicker">这件展品现在展不出来</div>' +
+        "<p style=\"margin-bottom:0\">" + M.esc(ex.status_evidence_zh || "端点不可用，具体状态码未记录。") + "</p>";
+      body.appendChild(down);
+      var void2 = M.el("div", "");
+      void2.style.marginTop = "40px";
+      void2.innerHTML = '<div class="matrix"><div class="matrix__cell matrix__cell--void" style="padding:60px 16px">' +
+        "此处无馆藏</div></div>" +
+        '<p class="meta" style="margin-top:18px">缺档就是缺档。本馆不用别的模型的回答把它填上，也不做插值。</p>';
+      body.appendChild(void2);
+    } else if (!ex.answer_count) {
+      body.innerHTML = '<div class="matrix"><div class="matrix__cell matrix__cell--void" style="padding:60px 16px">此处无馆藏</div></div>';
+    }
+
+    if (ex.metadata_note_zh) {
+      var n1 = M.el("div", "note");
+      n1.style.marginBottom = "34px";
+      n1.innerHTML = '<div class="kicker">关于这件展品的元数据</div><p style="margin-bottom:0">' +
+        M.esc(ex.metadata_note_zh) + "</p>";
+      body.appendChild(n1);
+    }
+
+    if (ex.provenance_note_zh) {
+      var n2 = M.el("div", "note");
+      n2.style.marginBottom = "34px";
+      n2.innerHTML = '<div class="kicker">出处</div><p style="margin-bottom:0">' +
+        M.esc(ex.provenance_note_zh) + "</p>";
+      body.appendChild(n2);
+    }
+
+    if (ex.output_caveat_zh) {
+      var n3 = M.el("div", "note note--red");
+      n3.style.marginBottom = "34px";
+      n3.innerHTML = '<div class="kicker">读这批回答之前</div><p style="margin-bottom:0">' +
+        M.esc(ex.output_caveat_zh) + "</p>";
+      body.appendChild(n3);
+    }
+
+    var note = M.el("div", "note");
+    note.style.marginBottom = "40px";
+    note.innerHTML = '<div class="kicker">原样</div><p style="margin-bottom:0">下面每一条回答都按服务端返回的原样陈列，' +
+      "包括 markdown 星号、列表符号、错字，以及写在正文里的思考过程。清理它等于策展人改写展品。" +
+      "标注截断于 max_tokens 的，是回答被 512 token 上限切断，不是模型自己说完。</p>";
+    body.appendChild(note);
+
+    /* 一次只展开一道题。这件展品已经有几百条回答，
+       全部铺开会让页面变成十几万像素长，观众找不到北。 */
+    var pids = ex.answered_prompt_ids;
+    var want = M.qs("prompt");
+    var current = pids.indexOf(want) >= 0 ? want : pids[0];
+
+    var idxSec = M.el("section", "reveal");
+    idxSec.style.marginBottom = "56px";
+    idxSec.innerHTML =
+      '<div class="sec-head"><h2>这道展品答过的题</h2><span class="sec-head__note">' +
+      pids.length + " 题 · 点进去看那 8 次</span></div>" +
+      '<div class="chips">' +
+      pids.map(function (pid) {
+        var p = M.prompt(pid);
+        var n = M.answersFor(ex.exhibit_id, pid).length;
+        var on = pid === current;
+        return '<a class="chip' + (on ? " on" : "") + '" href="exhibit.html?exhibit=' +
+          M.esc(ex.exhibit_id) + "&prompt=" + M.esc(pid) + '">' + M.esc(pid) + " " +
+          M.esc(p ? p.exact_text : "") + " (" + n + ")</a>";
+      }).join("") +
+      "</div>";
+    body.appendChild(idxSec);
+
+    if (current) {
+      var p = M.prompt(current);
+      var list = M.answersFor(ex.exhibit_id, current);
+      var dv = M.divergenceOf(current, ex.exhibit_id);
+      var pos = pids.indexOf(current);
+      var blk = M.el("section", "reveal");
+      blk.style.marginBottom = "64px";
+      blk.innerHTML =
+        '<div class="sec-head"><h3 style="max-width:40ch">' + M.esc(p ? p.exact_text : current) + "</h3>" +
+        '<span class="sec-head__note">' + M.esc(current) + " · " + M.esc(p ? M.axisName(p.axis) : "") +
+        " · 第 " + (pos + 1) + " / " + pids.length + " 题 · " + list.length + " 次</span></div>" +
+        (p && p.intent_zh ? '<p class="meta" style="margin-bottom:22px">' + M.esc(p.intent_zh) + "</p>" : "") +
+        (dv ? '<div class="meta" style="margin-bottom:20px">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars +
+          "</b> 个 · 两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b> · 完全重复 <b>" +
+          dv.exact_duplicate_pairs + "</b> 对 · 长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : "");
+      var wrap = M.el("div", "answers");
+      list.forEach(function (a) {
+        wrap.appendChild(M.answerCard(a, false));
+      });
+      blk.appendChild(wrap);
+
+      var pager = M.el("div", "");
+      pager.style.marginTop = "26px";
+      var prev = pos > 0 ? pids[pos - 1] : null;
+      var next = pos < pids.length - 1 ? pids[pos + 1] : null;
+      pager.innerHTML =
+        (prev ? '<a class="btn btn--ghost" href="exhibit.html?exhibit=' + M.esc(ex.exhibit_id) +
+          "&prompt=" + M.esc(prev) + '">上一题 ' + M.esc(prev) + "</a> " : "") +
+        (next ? '<a class="btn btn--ghost" href="exhibit.html?exhibit=' + M.esc(ex.exhibit_id) +
+          "&prompt=" + M.esc(next) + '">下一题 ' + M.esc(next) + "</a> " : "") +
+        '<a class="btn btn--ghost" href="compare.html?prompt=' + M.esc(current) +
+          "&exhibit=" + M.esc(ex.exhibit_id) + '">和其他展品对照这一题</a>';
+      blk.appendChild(pager);
+      body.appendChild(blk);
+    }
+
+    var nav = M.el("div", "");
+    nav.innerHTML = '<p style="margin-top:20px"><a class="btn btn--ghost" href="compare.html?exhibit=' +
+      M.esc(ex.exhibit_id) + '">这道题上它和别人怎么不同</a> ' +
+      '<a class="btn btn--ghost" href="axis.html?exhibit=' + M.esc(ex.exhibit_id) + '">按主题轴看它</a></p>';
+    body.appendChild(nav);
+
+    grid.appendChild(body);
+    app.appendChild(grid);
+  },
+});
+</script>
+</body>
+</html>

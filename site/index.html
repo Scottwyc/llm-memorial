@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大模型纪念馆</title>
+<meta name="description" content="模型权重会消失。这里存的是模型在它那个年代对同一批问题的真实回答。">
+<link rel="stylesheet" href="assets/memorial.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header id="masthead"></header>
+<main class="wrap" id="app"><p class="meta">载入中</p></main>
+<footer id="colophon"></footer>
+<script src="assets/memorial.js"></script>
+<script>
+M.boot({
+  active: "index",
+  docTitle: function () { return "大模型纪念馆"; },
+  render: function (app) {
+    var s = M.site;
+    var c = s.meta.counts;
+
+    /* ---- 门厅 ---- */
+    var hall = M.el("section", "hall");
+    hall.innerHTML =
+      '<div class="kicker">建馆于 2026 年 12 月 · 一期</div>' +
+      "<h1>模型会消失，<br>说过的话可以留下。</h1>" +
+      '<p class="lede" style="margin-top:26px">大模型的权重会被下架、被替换、被从模型库里删掉。' +
+      "这座馆存的不是截图，不是新闻，是模型在它那个年代被问到同一批问题时，真的答出来的话。" +
+      "回答一旦采集并冻结，即使模型后来消失，展项照样活着。</p>" +
+      '<div class="meta" style="margin-top:30px">' +
+      "在册展品 <b>" + c.exhibits_total + "</b> 件，已采到回答 <b>" + c.exhibits_collected + "</b> 件" +
+      " · 甲集题库 <b>" + c.prompts_total + "</b> 题，已采 <b>" + c.prompts_answered + "</b> 题" +
+      " · 馆藏回答 <b>" + c.answers + "</b> 条" +
+      " · 数据集 " + M.esc(s.meta.dataset_version) + " · 生成于 " + M.esc(s.meta.generated_at) +
+      "</div>";
+    app.appendChild(hall);
+
+    /* ---- 那条主轴，必须出现在入口页 ---- */
+    var spine = M.el("div", "spine reveal");
+    spine.textContent = "这条轴记录的不是 AI 怎么看世界，更多是这个世界如何一步步教会 AI 说话。";
+    app.appendChild(spine);
+
+    /* ---- 招牌题 ---- */
+    var sig = s.prompts.filter(function (p) { return p.signature; })[0];
+    if (sig) {
+      var sec = M.el("section");
+      var cov = M.coverageOf(sig.prompt_id);
+      var ids = Object.keys(cov);
+      sec.innerHTML =
+        '<div class="sec-head"><h2>招牌题</h2><span class="sec-head__note">' +
+        M.esc(sig.prompt_id) + " · " + ids.length + " 件展品 × 每题 8 次 = " +
+        ids.reduce(function (a, k) { return a + cov[k]; }, 0) + " 条回答</span></div>" +
+        '<div class="qtext qtext--sig" style="margin-bottom:14px">' + M.esc(sig.exact_text) + "</div>" +
+        '<p style="margin-bottom:30px;max-width:52ch">同一道题，同一温度，每件展品连问 8 次。' +
+        "单次回答不算展品，算展品的是这 8 次摊开的分布。</p>";
+
+      var grid = M.el("div", "cols");
+      ids.sort().forEach(function (id) {
+        var col = M.el("div", "c6");
+        var a = M.answersFor(id, sig.prompt_id)[0];
+        var dv = M.divergenceOf(sig.prompt_id, id);
+        var head = M.el("div", "list__key");
+        head.style.marginBottom = "10px";
+        head.textContent = id;
+        col.appendChild(head);
+        if (a) col.appendChild(M.answerCard(a, false));
+        if (dv) {
+          var st = M.el("div", "meta");
+          st.style.marginTop = "10px";
+          st.innerHTML = "8 次里开头 40 字互不相同 <b>" + dv.distinct_first_40_chars + "</b> 个" +
+            " · 两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b>" +
+            " · 完全重复 <b>" + dv.exact_duplicate_pairs + "</b> 对" +
+            " · 长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字";
+          col.appendChild(st);
+        }
+        grid.appendChild(col);
+      });
+      sec.appendChild(grid);
+
+      var more = M.el("p", "");
+      more.style.marginTop = "30px";
+      more.innerHTML = '<a class="btn" href="compare.html?prompt=' + M.esc(sig.prompt_id) +
+        '">看这道题的全部回答</a>';
+      sec.appendChild(more);
+      app.appendChild(sec);
+    }
+
+    /* ---- 三条轴 ---- */
+    var axes = M.el("section");
+    axes.innerHTML =
+      '<div class="sec-head"><h2>这座馆由三件事组成</h2>' +
+      '<span class="sec-head__note">同一批藏品的三种读法</span></div>' +
+      '<div class="list">' +
+      [
+        ["轴一", "AI 对世界的认识", "同一道题在不同年代模型上的真实回答，排成时间轴", "靠 corpus/ 题库与采集协议", "axis.html"],
+        ["轴二", "AI 与人的互动", "访客真的读这些回答，将来真的和展品对话", "靠 harness/ 与站点", "room.html"],
+        ["轴三", "人对 AI 的认识", "现在的人想问 AI 什么", "提问池与留言，二期", "room.html"],
+      ].map(function (r) {
+        return '<a class="list__row" href="' + r[4] + '"><span class="list__key">' + r[0] +
+          '</span><span class="list__main"><span class="list__title">' + r[1] +
+          '</span><span class="list__sub">' + r[2] + "</span></span>" +
+          '<span class="list__val">' + r[3] + "</span></a>";
+      }).join("") +
+      "</div>";
+    app.appendChild(axes);
+
+    /* ---- 主题轴 ---- */
+    var ax = M.el("section");
+    var rows = s.axes.map(function (a) {
+      var ps = M.promptsIn(a.axis);
+      var answered = ps.filter(function (p) { return Object.keys(M.coverageOf(p.prompt_id)).length > 0; });
+      var n = ps.reduce(function (acc, p) { return acc + Object.keys(M.coverageOf(p.prompt_id)).length; }, 0);
+      var has = answered.length > 0;
+      return '<a class="list__row' + (has ? "" : " list__row--void") + '" href="axis.html?axis=' + a.axis +
+        '"><span class="list__key">' + a.axis + "</span>" +
+        '<span class="list__main"><span class="list__title">' + M.esc(a.name_zh) + "</span>" +
+        '<span class="list__sub">' + ps.length + " 题，已采 " + answered.length + " 题</span></span>" +
+        '<span class="list__val">' + (has ? n + " 条回答" : "此处无馆藏") + "</span></a>";
+    }).join("");
+    ax.innerHTML =
+      '<div class="sec-head"><h2>主题轴</h2><span class="sec-head__note">' +
+      s.axes.length + " 条轴 · 缺档显式画成空档，不做插值</span></div>" +
+      '<div class="list">' + rows + "</div>";
+    app.appendChild(ax);
+
+    /* ---- 展品 ---- */
+    var ex = M.el("section");
+    /* 大厅只留一行字的原因。完整的实测取证在展品页，
+       把整段错误串塞进清单会把目录压成一团。 */
+    function shortReason(e) {
+      if (e.status === "live") {
+        return e.release_date ? M.day(e.release_date) : "发布日期未核实";
+      }
+      var m = /HTTP\s*(\d{3})/.exec(e.status_evidence_zh || "");
+      return m ? "端点返回 HTTP " + m[1] : "端点不可用";
+    }
+    var exRows = s.exhibits.map(function (e, i) {
+      var tierZh = e.tier === "self_hosted_open_weights" ? "开放权重，自建推理"
+        : e.tier === "hosted_proprietary" ? "托管闭源，仅接口" : e.tier;
+      return '<a class="list__row' + (e.answer_count ? "" : " list__row--void") +
+        '" href="exhibit.html?exhibit=' + M.esc(e.exhibit_id) + '">' +
+        '<span class="list__key">ACC 2026.' + ("00" + (i + 1)).slice(-3) + "</span>" +
+        '<span class="list__main"><span class="list__title">' + M.esc(e.display_name) + " " +
+        M.statusBadge(e) + " " + M.reproBadge(e) + "</span>" +
+        '<span class="list__sub">' + M.esc(tierZh) + " · " + M.esc(shortReason(e)) + "</span></span>" +
+        '<span class="list__val">' + (e.answer_count ? e.answer_count + " 条 / " + e.answered_prompt_ids.length + " 题" : "无馆藏") +
+        "</span></a>";
+    }).join("");
+    ex.innerHTML =
+      '<div class="sec-head"><h2>在册展品</h2><span class="sec-head__note">' +
+      c.exhibits_collected + " / " + c.exhibits_total + " 件有馆藏</span></div>" +
+      '<div class="list">' + exRows + "</div>" +
+      '<p class="meta" style="margin-top:22px">当前没有任何一件展品满足可复现标准。' +
+      "本批回答全部经 OpenAI 兼容端点取回，权重不可得，端点也不报引擎与精度。展签上如实标注了这一点。</p>";
+    app.appendChild(ex);
+
+    /* ---- 灭绝 ---- */
+    var ex2 = M.el("section", "reveal");
+    ex2.innerHTML =
+      '<div class="sec-head"><h2>展品正在灭绝</h2><span class="sec-head__note">这不是比喻</span></div>' +
+      '<div class="note note--red">' +
+      '<div class="kicker">两件已经确认消失的展品</div>' +
+      "<p>databricks 的 dolly-v2-12b，第一个完整开源的指令微调助手，2023 年 4 月放出来。" +
+      "Wayback 最后拍到它在线是 2025-11-30，2026-01-02 起返回 401，作者名下的模型列表返回空。</p>" +
+      "<p>mosaicml 的 mpt-7b-instruct，早期最强的开源模型之一。最后在线 2025-10-07，" +
+      "2026-01-11 起返回 401，组织还在，只剩下 BERT 系列。</p>" +
+      '<p style="margin-bottom:0">取证方式是 HuggingFace API 的状态码加 Wayback CDX 的时间戳序列，' +
+      "日期能钉到具体某一天。核查日期 2026-12-04，两处均未发现 Internet Archive 的权重副本。</p></div>";
+    app.appendChild(ex2);
+
+    /* ---- 还没做的 ---- */
+    var todo = M.el("section");
+    todo.innerHTML =
+      '<div class="sec-head"><h2>一期还没做的</h2><span class="sec-head__note">如实列出</span></div>' +
+      '<div class="cols">' +
+      '<div class="c6"><p>轴上缺 2019 到 2024 的位置。一期只有 2026 年的展品，' +
+      "这条轴目前只有最右端那一段。补上需要一个能拿到权重与运行环境的采集通路。</p>" +
+      "<p>权重 hash 全部为 null。这是可信度的地基，必须补。</p></div>" +
+      '<div class="c6"><p>英文题集按协议必须另起一套不做互译，工作量等于再写一遍甲集。' +
+      "中英各采一遍再比，测到的会掺进翻译的影响。</p>" +
+      '<p style="margin-bottom:0">展间页的实时对话一期未开放，纯静态托管跑不了常驻推理。' +
+      '<a href="room.html">说明在这里</a>。</p></div>' +
+      "</div>" +
+      '<p style="margin-top:36px"><a class="btn" href="protocol.html">采集规范</a> ' +
+      '<a class="btn btn--ghost" href="search.html">全库检索</a></p>';
+    app.appendChild(todo);
+  },
+});
+</script>
+</body>
+</html>
