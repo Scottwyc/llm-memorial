@@ -1,5 +1,10 @@
-展品第三方许可索引
-==================
+第三方许可索引
+==============
+
+本目录分两部分，本文件管展品，字体见同目录 FONTS.md。
+
+展品
+----
 
 规则：一件展品的权重许可由上游持有，本馆不再许可。本表逐件记录上游许可、出处、
 权重 hash、核对日期与核对人。取不到一律写 null 并说明原因，不留空、不推测。
@@ -9,7 +14,7 @@
 | gpt-6.2-astra | null | null | null | 否 | 2026-12-06 | 闭源托管，权重与许可均不可得 |
 | gpt-6.2-sol | null | null | null | 否 | 2026-12-06 | 同上 |
 | gpt-6-astra | null | null | null | 否 | 2026-12-06 | 同上 |
-| flash-next | null | null | null | 否 | 2026-12-06 | 自有 GPU 上的开源权重部署，但本批未记录 hash，上游许可未核实 |
+| flash-next | null | null | null | 否 | 2026-12-07 | 自有 GPU 上的开源权重部署，但本批未记录 hash，上游许可未核实。展品身份已于 2026-12-07 由 Owner 更正为 qwen3.8 flash next，exhibit_id 保持 flash-next 不变，更正过程记在展品清单里 |
 | gpt-oss-20b | null | null | null | 否 | 2026-12-06 | 未采集，服务不可用 |
 | qwen3.8-27b-q4 | null | null | null | 否 | 2026-12-06 | 未采集，服务不可用 |
 | qwen3.6-35b-a3b | null | null | null | 否 | 2026-12-06 | 未采集，服务不可用 |

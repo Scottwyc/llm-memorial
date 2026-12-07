@@ -27,6 +27,23 @@
   --page: 1240px;
 }
 
+/* == fonts:begin 由 harness/build_fonts.py 生成，勿手改 ==
+@font-face {
+  font-family: "Noto Serif SC";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/noto-serif-sc-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-400.woff2") format("woff2");
+}
+/* == fonts:end == */
+
 * { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }

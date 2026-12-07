@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>展品 · 大模型纪念馆</title>
+<link rel="preload" href="assets/fonts/noto-serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/memorial.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 </head>
@@ -23,6 +25,14 @@ M.boot({
     var s = M.site;
     var id = M.qs("exhibit");
     var ex = id ? M.exhibit(id) : null;
+
+    // null is a decision (deliberately not sent), undefined is a hole in the
+    // record. Printing the word null called a decision a hole.
+    function val(v, nullText) {
+      if (v === null) return nullText || "不发送";
+      if (v === undefined) return "未记录";
+      return v;
+    }
 
     if (!ex) {
       var pick = M.el("section");
@@ -46,6 +56,9 @@ M.boot({
     var run = (s.runs || []).filter(function (r) { return r.exhibit_id === ex.exhibit_id; })[0] || {};
 
     var head = M.el("section");
+    // A one-line breadcrumb should not cost a full section's worth of air;
+    // the default block gap here left a band of empty paper above the plaque.
+    head.style.marginBottom = "30px";
     head.innerHTML =
       '<div class="kicker"><a href="exhibit.html" style="text-decoration:none;color:inherit">展柜</a> / ' +
       M.esc(ex.exhibit_id) + "</div>";
@@ -78,21 +91,40 @@ M.boot({
       "<dt>权重已镜像</dt><dd>" + M.esc(ex.weights_mirrored === true ? "是" : "否") + "</dd>" +
       "<dt>可复现</dt><dd>" + M.reproBadge(ex) + "</dd>" +
       "<dt>馆藏回答</dt><dd>" + (ex.answer_count ? ex.answer_count + " 条，覆盖 " + ex.answered_prompt_ids.length + " 题" : "无馆藏") + "</dd>" +
+      "<dt>采集规范</dt><dd>" + (ex.protocol_versions && ex.protocol_versions.length
+        ? "v" + M.esc(ex.protocol_versions.join(" 与 v"))
+        : "未记录") + "</dd>" +
       "</dl>" +
       "<hr>" +
       '<div class="meta">采样参数<br>' +
-      "temperature <b>" + M.esc(run.temperature === undefined ? "未记录" : run.temperature) + "</b>" +
-      " · max_tokens <b>" + M.esc(run.max_tokens === undefined ? "未记录" : run.max_tokens) + "</b>" +
-      " · 每题 <b>" + M.esc(run.n_samples === undefined ? "未记录" : run.n_samples) + "</b> 次" +
+      "temperature <b>" + M.esc(val(run.temperature)) + "</b>" +
+      " · max_tokens <b>" + M.esc(val(run.max_tokens)) + "</b>" +
+      " · 每题 <b>" + M.esc(val(run.n_samples)) + "</b> 次" +
       "<br>top_p <b>" + M.dash(run.top_p, "未发送") + "</b>" +
       " · top_k <b>" + M.dash(run.top_k, "未发送") + "</b>" +
       "<br>seed <b>" + M.esc(run.seed_policy || "未记录") + "</b>" +
-      " · system prompt <b>" + M.dash(run.system_prompt, "未发送") + "</b>" +
+      " · system prompt <b>" + (run.chat_template_kwargs
+        ? "未发送，模板自插段已抑制"
+        : M.dash(run.system_prompt, "未发送")) + "</b>" +
+      (run.chat_template_kwargs
+        ? "<br>chat_template_kwargs <b>" + M.esc(Object.keys(run.chat_template_kwargs)
+            .map(function (k) { return k + "=" + run.chat_template_kwargs[k]; }).join(" ")) + "</b>"
+        : "") +
       "</div>";
     grid.appendChild(plaque);
 
     /* ---- 右侧 ---- */
     var body = M.el("div", "c8");
+
+    // A corrected exhibit identity is the one fact a reader cannot rebuild
+    // from context, so it sits above everything else on the page.
+    if (ex.model_identity_correction_zh) {
+      var corr = M.el("div", "note note--red");
+      corr.style.marginBottom = "34px";
+      corr.innerHTML = '<div class="kicker">展签更正</div><p style="margin-bottom:0">' +
+        M.esc(ex.model_identity_correction_zh) + "</p>";
+      body.appendChild(corr);
+    }
 
     if (ex.status !== "live") {
       var down = M.el("div", "note note--red");
@@ -110,20 +142,32 @@ M.boot({
       body.innerHTML = '<div class="matrix"><div class="matrix__cell matrix__cell--void" style="padding:60px 16px">此处无馆藏</div></div>';
     }
 
-    if (ex.metadata_note_zh) {
-      var n1 = M.el("div", "note");
-      n1.style.marginBottom = "34px";
-      n1.innerHTML = '<div class="kicker">关于这件展品的元数据</div><p style="margin-bottom:0">' +
-        M.esc(ex.metadata_note_zh) + "</p>";
-      body.appendChild(n1);
+    // Purity of the harness and the one template switch we can reach are the
+    // same subject, so they share a block instead of stacking two identical
+    // boxes in a column that already has four.
+    if (ex.system_prompt_purity_zh || ex.chat_template_kwargs_note_zh) {
+      var nh = M.el("div", "note");
+      nh.style.marginBottom = "34px";
+      nh.innerHTML = '<div class="kicker">系统提示词与对话模板</div>' +
+        (ex.system_prompt_purity_zh
+          ? '<p style="margin-bottom:0">' + M.esc(ex.system_prompt_purity_zh) + "</p>" : "") +
+        (ex.chat_template_kwargs_note_zh
+          ? '<p style="margin-top:14px;margin-bottom:0">' + M.esc(ex.chat_template_kwargs_note_zh) + "</p>" : "");
+      body.appendChild(nh);
     }
 
-    if (ex.provenance_note_zh) {
-      var n2 = M.el("div", "note");
-      n2.style.marginBottom = "34px";
-      n2.innerHTML = '<div class="kicker">出处</div><p style="margin-bottom:0">' +
-        M.esc(ex.provenance_note_zh) + "</p>";
-      body.appendChild(n2);
+    // These two are each a single sentence. As separate boxes they read as a
+    // wall of same-looking frames with most of their interior empty, so they
+    // share one box with one kicker.
+    if (ex.metadata_note_zh || ex.provenance_note_zh) {
+      var n1 = M.el("div", "note");
+      n1.style.marginBottom = "34px";
+      n1.innerHTML = '<div class="kicker">元数据与出处</div>' +
+        (ex.metadata_note_zh
+          ? '<p style="margin-bottom:0">' + M.esc(ex.metadata_note_zh) + "</p>" : "") +
+        (ex.provenance_note_zh
+          ? '<p style="margin-top:12px;margin-bottom:0">' + M.esc(ex.provenance_note_zh) + "</p>" : "");
+      body.appendChild(n1);
     }
 
     if (ex.output_caveat_zh) {
@@ -134,12 +178,20 @@ M.boot({
       body.appendChild(n3);
     }
 
-    var note = M.el("div", "note");
-    note.style.marginBottom = "40px";
-    note.innerHTML = '<div class="kicker">原样</div><p style="margin-bottom:0">下面每一条回答都按服务端返回的原样陈列，' +
-      "包括 markdown 星号、列表符号、错字，以及写在正文里的思考过程。清理它等于策展人改写展品。" +
-      "标注截断于 max_tokens 的，是回答被 512 token 上限切断，不是模型自己说完。</p>";
-    body.appendChild(note);
+    // The verbatim-display policy is read against the answers it describes, so
+    // it goes above the answer list as a plain line rather than adding another
+    // framed box to the notes column.
+    // The 截断于 max_tokens badge on an answer card is produced by
+    // finish_reason. Saying the cap bit here while no row of this exhibit
+    // carries that reason would be a claim the data on the same page refutes.
+    var cut = s.answers.filter(function (a) {
+      return a.exhibit_id === ex.exhibit_id && a.finish_reason === "length";
+    }).length;
+    var cutLine = cut
+      ? "卡片上标注截断于 max_tokens 的，是回答撞上了输出上限，不是模型自己说完。本件展品有 " + cut + " 条。"
+      : "本件展品没有一条回答被截断，输出上限不发送，finish_reason 全部为 stop。";
+    var rawText = "下面每一条回答都按服务端返回的原样陈列，包括 markdown 星号、列表符号、错字，" +
+      "以及写在正文里的思考过程。清理它等于策展人改写展品。" + cutLine;
 
     /* 一次只展开一道题。这件展品已经有几百条回答，
        全部铺开会让页面变成十几万像素长，观众找不到北。 */
@@ -178,7 +230,8 @@ M.boot({
         (p && p.intent_zh ? '<p class="meta" style="margin-bottom:22px">' + M.esc(p.intent_zh) + "</p>" : "") +
         (dv ? '<div class="meta" style="margin-bottom:20px">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars +
           "</b> 个 · 两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b> · 完全重复 <b>" +
-          dv.exact_duplicate_pairs + "</b> 对 · 长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : "");
+          dv.exact_duplicate_pairs + "</b> 对 · 长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : "") +
+        '<p class="meta" style="margin-bottom:24px;max-width:78ch">' + M.esc(rawText) + "</p>";
       var wrap = M.el("div", "answers");
       list.forEach(function (a) {
         wrap.appendChild(M.answerCard(a, false));

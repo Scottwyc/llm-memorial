@@ -51,7 +51,15 @@ PROMPTS_PATH = os.path.join(ROOT, "corpus", "prompts.zh.json")
 SITE_PATH = os.path.join(DATA, "site.json")
 
 DATASET_VERSION = "0.1.0"
-PROTOCOL_VERSION = "1"
+# The version of the collection spec this build *describes*, not a claim about
+# every shipped row. Rows collected under an earlier revision stay labelled
+# with the version that produced them; the per-run truth is in each run record
+# and the spread is published as meta.protocol_versions_in_data.
+PROTOCOL_VERSION = "2"
+# v1 sent max_tokens=512. Run records written before the protocol_version
+# field existed are attributed to v1 only when they carry that cap, because
+# that number is the recorded evidence of the older request shape.
+V1_MAX_TOKENS = 512
 
 # Structural patterns that must never survive into the public repository.
 # These are deliberately shape-based rather than name-based. Listing a real
@@ -307,7 +315,13 @@ def verify_public(blob):
 
 
 def reconcile_runs(runs_payload, answers, exhibits_doc):
-    """Guarantee one run record per run_id seen in the answer rows."""
+    """Guarantee one run record per run_id seen in the answer rows.
+
+    A run record describes the harness that produced those rows, so values are
+    taken from the rows' own provenance first. The current config in
+    exhibits.json is only a fallback, and when it is used the record says so:
+    a reused run_id must not silently inherit a later harness's parameters.
+    """
     runs = dict((r["run_id"], r) for r in runs_payload.get("runs", []))
     sampling = exhibits_doc["sampling"]
     by_eid = dict((e["exhibit_id"], e) for e in exhibits_doc["exhibits"])
@@ -318,8 +332,11 @@ def reconcile_runs(runs_payload, answers, exhibits_doc):
             continue
         bucket = seen.setdefault(rid, {"rows": 0, "first": None, "last": None,
                                        "exhibit_id": row.get("exhibit_id"),
-                                       "echo": row.get("server_model_echo")})
+                                       "echo": row.get("server_model_echo"),
+                                       "prov": {}})
         bucket["rows"] += 1
+        if not bucket["prov"]:
+            bucket["prov"] = row.get("provenance") or {}
         at = row.get("collected_at")
         if at:
             if bucket["first"] is None or at < bucket["first"]:
@@ -331,7 +348,9 @@ def reconcile_runs(runs_payload, answers, exhibits_doc):
         if rid in runs:
             continue
         ex = by_eid.get(bucket["exhibit_id"], {})
-        runs[rid] = {
+        prov = bucket["prov"] or {}
+        from_rows = "protocol_version" in prov
+        record = {
             "run_id": rid,
             "exhibit_id": bucket["exhibit_id"],
             "engine": ex.get("engine"),
@@ -340,7 +359,7 @@ def reconcile_runs(runs_payload, answers, exhibits_doc):
             "temperature": sampling.get("temperature"),
             "top_p": sampling.get("top_p"),
             "top_k": sampling.get("top_k"),
-            "max_tokens": sampling.get("max_tokens"),
+            "max_tokens": prov.get("max_tokens", sampling.get("max_tokens")),
             "seed_policy": sampling.get("seed_policy"),
             "n_samples": sampling.get("n_samples"),
             "system_prompt": None,
@@ -355,14 +374,42 @@ def reconcile_runs(runs_payload, answers, exhibits_doc):
                 "运行清单因此需要与答案行对账。"),
             "answer_rows": bucket["rows"],
         }
+        if from_rows:
+            record["protocol_version"] = prov.get("protocol_version")
+            if "chat_template_kwargs" in prov:
+                record["chat_template_kwargs"] = prov.get("chat_template_kwargs")
+        else:
+            record["protocol_version_note_zh"] = (
+                "这批答案行没有记录采集规范版本，"
+                "本记录的采样参数取自清单当前配置而非答案行本身。")
+        runs[rid] = record
         added.append(rid)
+
+    # Run records written before protocol_version existed are given a version
+    # only where the record itself carries the evidence for one.
+    backfilled = []
+    for rid, rec in runs.items():
+        if rec.get("protocol_version") is not None:
+            continue
+        if rec.get("max_tokens") == V1_MAX_TOKENS:
+            rec["protocol_version"] = "1"
+            rec["protocol_version_note_zh"] = (
+                "该运行记录早于 protocol_version 字段。"
+                "按其记录的 max_tokens=%d 归入 v1，"
+                "该上限对这批回答均未生效。" % V1_MAX_TOKENS)
+            backfilled.append(rid)
     runs_payload["runs"] = sorted(runs.values(), key=lambda r: r["run_id"])
+    # Only genuinely new runs are persisted. The version backfill above is a
+    # publication-time derivation and is deliberately not written back into
+    # data/runs.json, which stays exactly as the collection harness recorded
+    # it; its note cites the recorded max_tokens the label comes from.
     if added:
         with open(RUNS_PATH, "w", encoding="utf-8") as handle:
             json.dump(runs_payload, handle, ensure_ascii=False, indent=2,
                       sort_keys=True)
-    log("runs records=%d added_from_answers=%d %s"
-        % (len(runs_payload["runs"]), len(added), added))
+    log("runs records=%d added_from_answers=%d %s version_backfilled=%d %s"
+        % (len(runs_payload["runs"]), len(added), added,
+           len(backfilled), backfilled))
     return runs_payload
 
 
@@ -456,6 +503,10 @@ def build(report=False):
         divergence[pid] = block
 
     exhibits_out = []
+    run_versions = {}
+    for r in runs_payload.get("runs", []):
+        run_versions.setdefault(r.get("exhibit_id"), set()).add(
+            r.get("protocol_version"))
     for e in exhibits_doc["exhibits"]:
         eid = e["exhibit_id"]
         mine = [a for a in answers if a["exhibit_id"] == eid]
@@ -472,6 +523,16 @@ def build(report=False):
             "metadata_note_zh": e.get("metadata_note_zh"),
             "provenance_note_zh": e.get("provenance_note_zh"),
             "output_caveat_zh": e.get("output_caveat_zh"),
+            # The plaque is the only place a reader learns what a self-hosted
+            # exhibit actually is and how clean its harness was, so the
+            # identity correction and the purity statement have to ship.
+            "model_identity_zh": e.get("model_identity_zh"),
+            "model_identity_correction_zh": e.get("model_identity_correction_zh"),
+            "system_prompt_purity_zh": e.get("system_prompt_purity_zh"),
+            "chat_template_kwargs": e.get("chat_template_kwargs"),
+            "chat_template_kwargs_note_zh": e.get("chat_template_kwargs_note_zh"),
+            "protocol_versions": sorted(v for v in run_versions.get(eid, set())
+                                        if v is not None),
             # Manifest notes are human-typed and quote server errors, so the
             # infrastructure detail in them is replaced by shape, not by
             # truncation: these sentences legitimately talk about the
@@ -487,6 +548,24 @@ def build(report=False):
                               key=lambda p: pid_rank.get(p, 999))
     collected = set(a["exhibit_id"] for a in answers)
 
+    shipped_versions = sorted({r.get("protocol_version")
+                               for r in runs_payload.get("runs", [])
+                               if r.get("protocol_version") is not None})
+    per_version = dict(
+        (v, sorted(set(r.get("exhibit_id") for r in runs_payload.get("runs", [])
+                       if r.get("protocol_version") == v)))
+        for v in shipped_versions)
+    breakdown = "，".join("v%s 覆盖 %d 件展品" % (v, len(per_version[v]))
+                          for v in shipped_versions)
+    if shipped_versions == [PROTOCOL_VERSION]:
+        protocol_note = ("本页描述的采集规范为 v%s，馆内全部回答均在该规范下取回。"
+                         % PROTOCOL_VERSION)
+    else:
+        protocol_note = (
+            "本页描述的采集规范为 v%s。馆内回答并非全部在该规范下取回，"
+            "按运行记录分，%s。各件展品用的是哪一版，展签与运行快照逐条写明。"
+            % (PROTOCOL_VERSION, breakdown))
+
     site = {
         "meta": {
             "dataset_version": DATASET_VERSION,
@@ -494,6 +573,10 @@ def build(report=False):
             "promptset_version": prompts_doc["promptset_version"],
             "language": prompts_doc["language"],
             "protocol_version": PROTOCOL_VERSION,
+            "protocol_versions_in_data": shipped_versions,
+            # The page states this in the reader's language; keeping the fact
+            # in data means it cannot drift from what is actually shipped.
+            "protocol_mixed_note_zh": protocol_note,
             "counts": {
                 "exhibits_total": len(exhibits_doc["exhibits"]),
                 "exhibits_collected": len(collected),

@@ -57,17 +57,31 @@ jobs:
                 % (c["answers"], c["exhibits_collected"], c["prompts_answered"]))
           PY
 
+      # A data rebuild changes which characters the site renders. A subset that
+      # was not rebuilt afterwards does not error, it quietly falls back to a
+      # system font, so the invariant has to be machine-checked against the
+      # committed binaries. No download: --check reads the shipped woff2.
+      - name: Check font subsets
+        run: |
+          python -m pip install --quiet fonttools brotli
+          test -f site/assets/fonts/noto-serif-sc-400.woff2
+          test -f site/assets/fonts/jetbrains-mono-400.woff2
+          python harness/build_fonts.py --check
+
       # Structural patterns only. A workflow file that names the private hosts
       # it is guarding would itself be the leak; named literals are checked by
       # harness/build_data.py using a gitignored local list.
+      # -I skips binary files: the shipped woff2 subsets are 494 KB of bytes
+      # that no path pattern can meaningfully match, and matching them by
+      # accident would be a flake, not a finding.
       - name: Redaction gate
         run: |
           set -e
-          if grep -rniE '127\.0\.0\.1|0\.0\.0\.0|localhost:|/home/[a-z]|/Users/[a-z]|[A-Za-z]:\\Users' public/ ; then
+          if grep -rniIE '127\.0\.0\.1|0\.0\.0\.0|localhost:|/home/[a-z]|/Users/[a-z]|[A-Za-z]:\\Users' public/ ; then
             echo "::error::public/ contains local infrastructure detail"
             exit 1
           fi
-          if grep -rn 'data/failures' public/ ; then
+          if grep -rnI 'data/failures' public/ ; then
             echo "::error::public/ references the raw failure rows"
             exit 1
           fi

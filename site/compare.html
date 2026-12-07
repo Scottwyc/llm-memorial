@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>同题对照 · 大模型纪念馆</title>
+<link rel="preload" href="assets/fonts/noto-serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/memorial.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <style>
@@ -11,10 +13,77 @@
   display: flex;
   gap: 26px;
   overflow-x: auto;
-  padding-bottom: 20px;
+  padding-bottom: 8px;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
+  /* The horizontal scrollbar of a container this tall sits far below the
+     fold, so it is never where the reader is looking. The control row above
+     replaces it; scrolling by wheel, trackpad and keyboard still works. */
+  scrollbar-width: none;
 }
+.rail::-webkit-scrollbar { display: none; }
+.rail:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
+
+/* Slide control, kept at the top where the reader already is. */
+.railnav {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  padding: 9px 0;
+  margin-bottom: 22px;
+}
+.railnav__btn {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 28px;
+  line-height: 1;
+  border: 1px solid var(--rule-2);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+}
+.railnav__btn:hover:not([disabled]) { border-color: var(--ink); }
+.railnav__btn[disabled] { opacity: 0.3; cursor: default; }
+.railnav__chips {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.railnav__chips::-webkit-scrollbar { display: none; }
+.railnav__chip {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--grey);
+  border: 1px solid var(--rule);
+  background: transparent;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.railnav__chip:hover { color: var(--ink); border-color: var(--rule-2); }
+.railnav__chip.on { color: var(--vermilion); border-color: var(--vermilion); }
+.railnav__chip--void { opacity: 0.55; }
+.railnav__pos {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--grey);
+  letter-spacing: 0.08em;
+}
+
 .rail__col {
   flex: 0 0 372px;
   max-width: 372px;
@@ -31,6 +100,7 @@
 .rail .answers { gap: 14px; }
 @media (max-width: 620px) {
   .rail__col { flex-basis: 84vw; max-width: 84vw; }
+  .railnav__pos { display: none; }
 }
 </style>
 </head>
@@ -84,6 +154,9 @@ M.boot({
     var distinctHeads = Object.keys(heads).length;
 
     var head = M.el("section");
+    // The default section gap left a band of empty paper between the question
+    // and the reading guide, which reads as a loading hole rather than as air.
+    head.style.marginBottom = "46px";
     head.innerHTML =
       '<div class="kicker">同题对照 · ' + M.esc(pid) + " · " + M.esc(M.axisName(p.axis)) +
       (p.signature ? ' · <span style="color:var(--vermilion)">招牌题</span>' : "") + "</div>" +
@@ -96,15 +169,23 @@ M.boot({
     app.appendChild(head);
 
     var note = M.el("div", "note");
-    note.style.marginBottom = "44px";
+    note.style.marginBottom = "26px";
+    // Asserting a truncation cause in prose while the shipped rows contain
+    // none would be a claim the data contradicts, so the sentence follows
+    // whatever this question's rows actually say.
+    var cut = all.filter(function (a) { return a.finish_reason === "length"; }).length;
+    var cutLine = cut
+      ? "本页标出的截断，说明该条撞上了输出上限。"
+      : "本页没有截断，输出上限不发送，finish_reason 全部为 stop。";
     note.innerHTML = '<div class="kicker">怎么读这一页</div>' +
       "<p>同一道题，同一个温度，每件展品连问 8 次。横向摆开是为了看清一件事，" +
       "单次回答不能代表一件展品，8 次摊开的分布才可以。两两字符重合度越低，说明这 8 次答得越散。</p>" +
       '<p style="margin-bottom:0">回答一律原样陈列，含 markdown 星号与写在正文里的思考过程。' +
-      "标截断的说明撞上了 512 token 上限。</p>";
+      cutLine + "</p>";
     app.appendChild(note);
 
     var rail = M.el("div", "rail");
+    var cols = [];
     shown.forEach(function (e) {
       var col = M.el("div", "rail__col");
       var dv = M.divergenceOf(pid, e.exhibit_id);
@@ -123,6 +204,7 @@ M.boot({
       });
       col.appendChild(wrap);
       rail.appendChild(col);
+      cols.push({ el: col, name: e.display_name, missing: false });
     });
 
     /* 没采到这件展品的题，仍然列出位置，画成空档 */
@@ -135,8 +217,83 @@ M.boot({
         '<div class="rail__stats">' + (e.status === "live" ? "在册，这道题尚未采集" : "无法展出") + "</div></div>" +
         '<div class="matrix"><div class="matrix__cell matrix__cell--void" style="padding:44px 14px">此处无馆藏</div></div>';
       rail.appendChild(col);
+      cols.push({ el: col, name: e.display_name, missing: true });
     });
+
+    rail.setAttribute("tabindex", "0");
+    rail.setAttribute("role", "group");
+    rail.setAttribute("aria-label", "同题回答，展品按列横向排列");
     app.appendChild(rail);
+
+    /* 滑动控件放在页面上方。这个容器的横向滚动条原本落在整列回答的最底下，
+       读者要看的内容在上面，滚动条在下面，等于没有控件。滚轮与键盘照旧可用。 */
+    var nav = M.el("div", "railnav");
+    var prev = M.el("button", "railnav__btn");
+    prev.type = "button";
+    prev.textContent = "‹";
+    prev.setAttribute("aria-label", "上一件展品");
+    var next = M.el("button", "railnav__btn");
+    next.type = "button";
+    next.textContent = "›";
+    next.setAttribute("aria-label", "下一件展品");
+    var strip = M.el("div", "railnav__chips");
+    var pos = M.el("div", "railnav__pos");
+    nav.appendChild(prev);
+    nav.appendChild(strip);
+    nav.appendChild(next);
+    nav.appendChild(pos);
+
+    var chipEls = cols.map(function (c, i) {
+      var b = M.el("button", "railnav__chip" + (c.missing ? " railnav__chip--void" : ""));
+      b.type = "button";
+      b.textContent = (i + 1) + " " + c.name;
+      b.addEventListener("click", function () { toCol(i); });
+      strip.appendChild(b);
+      return b;
+    });
+    app.insertBefore(nav, rail);
+
+    /* Rectangles, not offsetLeft: the rail is not a positioned ancestor, so
+       offsetParent of a column is whatever happens to be positioned above it,
+       and the arithmetic would be wrong on any page that later adds one. */
+    function leftEdge(el) { return el.getBoundingClientRect().left; }
+    function toCol(i) {
+      if (!cols.length) return;
+      i = Math.max(0, Math.min(cols.length - 1, i));
+      var left = rail.scrollLeft + (leftEdge(cols[i].el) - leftEdge(rail));
+      var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      rail.scrollTo({ left: left, behavior: calm ? "auto" : "smooth" });
+    }
+    function curCol() {
+      var ref = leftEdge(rail), best = 0, bd = Infinity;
+      cols.forEach(function (c, i) {
+        var d = Math.abs(leftEdge(c.el) - ref);
+        if (d < bd) { bd = d; best = i; }
+      });
+      return best;
+    }
+    var raf = 0;
+    function sync() {
+      if (!cols.length) return;
+      var i = curCol();
+      chipEls.forEach(function (b, k) { b.classList.toggle("on", k === i); });
+      pos.textContent = (i + 1) + " / " + cols.length;
+      prev.disabled = i <= 0;
+      next.disabled = i >= cols.length - 1;
+      var c = chipEls[i];
+      if (c && (c.offsetLeft < strip.scrollLeft ||
+                c.offsetLeft + c.offsetWidth > strip.scrollLeft + strip.clientWidth)) {
+        strip.scrollLeft = Math.max(0, c.offsetLeft - 8);
+      }
+    }
+    prev.addEventListener("click", function () { toCol(curCol() - 1); });
+    next.addEventListener("click", function () { toCol(curCol() + 1); });
+    rail.addEventListener("scroll", function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; sync(); });
+    });
+    window.addEventListener("resize", sync);
+    sync();
 
     var foot = M.el("p", "meta");
     foot.style.marginTop = "10px";

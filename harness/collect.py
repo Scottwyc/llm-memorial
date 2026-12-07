@@ -102,12 +102,18 @@ class Endpoint(object):
         self.base = base.rstrip("/")
         self.url = self.base + "/chat/completions"
 
-    def chat(self, model, user_text, sampling, timeout=120):
+    def chat(self, model, user_text, sampling, timeout=300, extra=None):
         payload = {
             "model": model,
             "messages": [{"role": "user", "content": user_text}],
-            "max_tokens": sampling.get("max_tokens") or 512,
         }
+        # No fallback cap here on purpose. A default would silently re-add the
+        # truncation protocol v2 removed: 169 of the 512 shipped rows were cut
+        # at 512 tokens, 45.9% of flash-next's.
+        if sampling.get("max_tokens") is not None:
+            payload["max_tokens"] = sampling["max_tokens"]
+        if extra:
+            payload.update(extra)
         # Only send what the exhibits config actually pins down. Sending a
         # null top_p makes some servers reject the request; leaving it out is
         # the honest representation, and the run record says it was unset.
@@ -168,12 +174,12 @@ def build_worklist(exhibits, prompt_ids, prompt_order):
     return work
 
 
-def call_with_retry(endpoint, model, text, sampling, attempts=4):
+def call_with_retry(endpoint, model, text, sampling, attempts=4, extra=None):
     delay = 2.0
     last = None
     for attempt in range(1, attempts + 1):
         try:
-            data = endpoint.chat(model, text, sampling)
+            data = endpoint.chat(model, text, sampling, extra=extra)
             choices = data.get("choices") or []
             if not choices:
                 raise RuntimeError("no choices in response")
@@ -296,8 +302,16 @@ def main():
             stats["skipped"] += 1
             return
         prompt = by_id[pid]
+        # Per-exhibit template switches. The self-hosted exhibit needs
+        # reasoning_effort=medium: its chat template otherwise inserts its own
+        # system block whenever the caller omits the argument, which would make
+        # the exhibit not a clean harness. Verified reachable -- sending an
+        # unsupported value returns the template's own raise_exception text.
+        extra = None
+        if ex.get("chat_template_kwargs"):
+            extra = {"chat_template_kwargs": ex["chat_template_kwargs"]}
         res = call_with_retry(endpoint, ex["endpoint_model_id"],
-                              prompt["exact_text"], sampling)
+                              prompt["exact_text"], sampling, extra=extra)
         now = utcnow()
         if not res["ok"]:
             stats["fail"] += 1
@@ -327,6 +341,13 @@ def main():
                 "channel": "local_bridge",
                 "reproducible": bool(ex.get("reproducible")),
                 "weights_hash_recorded": False,
+                "protocol_version": sampling.get("protocol_version"),
+                # The request shape is recorded on the row itself, not only on
+                # the run record, so a run that is later re-used or re-read
+                # still says what these rows were actually asked for.
+                "max_tokens": sampling.get("max_tokens"),
+                "temperature": sampling.get("temperature"),
+                "chat_template_kwargs": ex.get("chat_template_kwargs"),
                 "note_zh": "经本地 OpenAI 兼容端点取回。端点地址、主机名与本机路径一律不写入数据文件。",
             },
         }
@@ -337,6 +358,19 @@ def main():
         append_jsonl(os.path.join(ANSWERS_DIR, exhibit_id + ".jsonl"), row)
         done[exhibit_id].add((exhibit_id, pid, sample))
         rid = run_id_for(exhibit_id)
+        harness = {
+            "protocol_version": sampling.get("protocol_version"),
+            "temperature": sampling.get("temperature"),
+            "top_p": sampling.get("top_p"),
+            "top_k": sampling.get("top_k"),
+            "max_tokens": sampling.get("max_tokens"),
+            "seed_policy": sampling.get("seed_policy"),
+            "n_samples": N_SAMPLES,
+            "system_prompt": None,
+            "chat_template_kwargs": ex.get("chat_template_kwargs"),
+            "system_prompt_note_zh": (ex.get("system_prompt_purity_zh")
+                                       or sampling.get("system_prompt_note_zh")),
+        }
         run = runs.get(rid)
         if run is None:
             run = {
@@ -345,22 +379,20 @@ def main():
                 "engine": ex.get("engine"),
                 "engine_version": ex.get("engine_version"),
                 "precision": ex.get("precision"),
-                "temperature": sampling.get("temperature"),
-                "top_p": sampling.get("top_p"),
-                "top_k": sampling.get("top_k"),
-                "max_tokens": sampling.get("max_tokens"),
-                "seed_policy": sampling.get("seed_policy"),
-                "n_samples": N_SAMPLES,
-                "system_prompt": None,
-                "system_prompt_note_zh": "未发送 system prompt。但服务端自身的对话模板可能注入内容，客户端无法观测，此项按未知记录。",
                 "hardware": None,
                 "server_model_echo": res.get("server_model_echo"),
                 "started_at": now,
                 "ended_at": now,
             }
+            run.update(harness)
             runs[rid] = run
         else:
+            # A reused run_id must not keep describing the harness that produced
+            # superseded rows. The v1 record says max_tokens 512 while v2 sends
+            # no cap; left alone, the shipped audit snapshot would contradict
+            # the rows sitting next to it.
             run["ended_at"] = now
+            run.update(harness)
             if res.get("server_model_echo"):
                 run["server_model_echo"] = res["server_model_echo"]
         stats["ok"] += 1

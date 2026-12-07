@@ -44,9 +44,12 @@ promptset_version 并在新版本里保留旧版本，否则跨年代比较就�
    unavailable 必须附实测到的状态码与错误原文。
 2. 跑 python harness/collect.py --exhibit <你的 exhibit_id>。
 3. 跑 harness/build_data.py 重新生成 data/site.json。
-4. 在 THIRD_PARTY_NOTICES/INDEX.md 里补一行：上游许可、出处 URL、权重 hash、核对日期、谁核的。
+4. 紧接着跑 python harness/build_fonts.py。字体的字符集是从 site/ 与
+   data/site.json 的实际文字里取出来的，数据里新增的字不在子集里就会静默退回
+   系统字体，页面看着一切正常，字体已经不是选定的那款。这一步不能跳。
+5. 在 THIRD_PARTY_NOTICES/INDEX.md 里补一行：上游许可、出处 URL、权重 hash、核对日期、谁核的。
    取不到的写 null 并说明原因。
-5. 本地起 python -m http.server 看一遍六个页面，确认新展品在展品页、主题轴页、
+6. 本地起 python -m http.server 看一遍七个页面，确认新展品在展品页、主题轴页、
    对照页上都出现且没有撑破版式。
 
 提交前必须跑的自查

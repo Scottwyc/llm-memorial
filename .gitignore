@@ -14,3 +14,9 @@ data/failures.jsonl
 # must not publish the names it exists to protect.
 harness/denypatterns.local.txt
 
+# Font sources. Noto Serif SC alone is 11 MB, so they stay out of the repo and
+# harness/build_fonts.py refetches them against a pinned SHA-256. What ships is
+# the subset under site/assets/fonts/, committed because the site is zero-build
+# and must not need this step in order to render.
+fonts-src/
+

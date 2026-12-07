@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>采集规范 · 大模型纪念馆</title>
+<link rel="preload" href="assets/fonts/noto-serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/memorial.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <style>
@@ -13,6 +15,7 @@
 .rule p { font-size: 16px; line-height: 1.8; }
 .rule .meas { border-left: 2px solid var(--rule-2); padding-left: 18px; margin-top: 16px; font-size: 15px; color: var(--ink-2); }
 .rule .meas .kicker { margin-bottom: 6px; }
+.rule .meas em { font-style: normal; color: var(--vermilion); }
 </style>
 </head>
 <body>
@@ -26,40 +29,98 @@ M.boot({
   docTitle: function () { return "采集规范 · 大模型纪念馆"; },
   render: function (app) {
     var s = M.site;
-    var run = (s.runs || [])[0] || {};
+    var runs = s.runs || [];
+
+    // null means the parameter is deliberately not sent, which is a different
+    // fact from "we never recorded it". Rendering null as the word null told
+    // readers the opposite of what happened.
+    function val(v, nullText) {
+      if (v === null) return nullText || "不发送";
+      if (v === undefined) return "未记录";
+      return v;
+    }
+
+    var byVer = {};
+    runs.forEach(function (r) {
+      var v = r.protocol_version === undefined ? "?" : r.protocol_version;
+      (byVer[v] = byVer[v] || []).push(r);
+    });
+    var vers = Object.keys(byVer).sort();
 
     var head = M.el("section");
     head.innerHTML =
       '<div class="kicker">采集规范 v' + M.esc(s.meta.protocol_version) + " · 题库 " + M.esc(s.meta.promptset_version) + "</div>" +
       "<h1>跨模型比较时，只允许变一个变量</h1>" +
       '<p class="lede" style="margin-top:22px">那个变量是模型本身。其余全部锁死。' +
-      "下面九条是硬规范，任何进入 data/ 的回答都必须满足，不满足的不进主数据集。" +
+      "下面十条是硬规范，任何进入 data/ 的回答都必须满足，不满足的不进主数据集。" +
       "这一页同时写清本批实测到了什么、又做不到什么。</p>";
     app.appendChild(head);
 
+    var mix = M.el("div", "note");
+    mix.style.marginBottom = "34px";
+    mix.innerHTML = '<div class="kicker">规范版本与馆藏版本</div>' +
+      '<p style="margin-bottom:0">' + M.esc(s.meta.protocol_mixed_note_zh ||
+        "本页描述的采集规范为 v" + s.meta.protocol_version + "。") + "</p>";
+    app.appendChild(mix);
+
+    var common = runs[0] || {};
+    var perVer = vers.map(function (v) {
+      var one = byVer[v][0];
+      var kw = one.chat_template_kwargs || {};
+      var kwText = Object.keys(kw).length
+        ? Object.keys(kw).map(function (k) { return k + " " + kw[k]; }).join(" ")
+        : "未发送";
+      return '<div class="meta">v' + M.esc(v) + " · " + byVer[v].length + " 件展品" +
+        " · max_tokens <b>" + M.esc(val(one.max_tokens)) + "</b>" +
+        " · chat_template_kwargs <b>" + M.esc(kwText) + "</b>" +
+        " · system prompt <b>" + (v === String(s.meta.protocol_version)
+          ? "未发送，自部署展品的模板自插段已抑制"
+          : "未发送，模板自插段状态未知") + "</b></div>";
+    }).join("");
     var strip = M.el("div", "note");
     strip.style.marginBottom = "60px";
     strip.innerHTML =
       '<div class="kicker">本批实测参数</div>' +
-      '<div class="meta">temperature <b>' + M.esc(run.temperature === undefined ? "未记录" : run.temperature) + "</b>" +
-      " · max_tokens <b>" + M.esc(run.max_tokens === undefined ? "未记录" : run.max_tokens) + "</b>" +
-      " · 每题 <b>" + M.esc(run.n_samples === undefined ? "未记录" : run.n_samples) + "</b> 次" +
-      " · top_p <b>未发送</b> · top_k <b>未发送</b> · seed <b>" + M.esc(run.seed_policy || "未记录") + "</b>" +
-      " · system prompt <b>未发送</b><br>" +
-      "引擎 <b>" + M.dash(run.engine, "端点不报") + "</b> · 版本 <b>" + M.dash(run.engine_version, "端点不报") +
-      "</b> · 精度 <b>" + M.dash(run.precision, "端点不报") + "</b> · 权重 SHA-256 <b>未记录</b></div>";
+      '<div class="meta" style="margin-bottom:8px">temperature <b>' + M.esc(val(common.temperature)) + "</b>" +
+      " · 每题 <b>" + M.esc(val(common.n_samples)) + "</b> 次" +
+      " · top_p <b>未发送</b> · top_k <b>未发送</b> · seed <b>" + M.esc(common.seed_policy || "未记录") + "</b><br>" +
+      "引擎 <b>" + M.dash(common.engine, "端点不报") + "</b> · 版本 <b>" + M.dash(common.engine_version, "端点不报") +
+      "</b> · 精度 <b>" + M.dash(common.precision, "端点不报") + "</b> · 权重 SHA-256 <b>未记录</b></div>" +
+      perVer;
     app.appendChild(strip);
 
     var rules = [
       ["规范一", "每题跑 N 次，N 不小于 8，温度固定",
         "单次回答是噪声，不能当展品。展陈时给一条典型回答加一条回答分布，不给单次回答。",
-        "本批 N=8，temperature 1.0。top_p 与 top_k 未发送，端点未声明支持，发送 null 会被部分服务端拒绝。"],
+        "本批 N=8，temperature 1.0。top_p 与 top_k 未发送，端点未声明支持，发送 null 会被部分服务端拒绝。" +
+        "max_tokens 在 v2 起不发送。v1 的 512 上限切掉了馆藏的三分之一，" +
+        "512 条回答里 169 条 finish_reason 为 length，flash-next 一件占 169/368 即 45.9%，" +
+        "三题 8 次全部被切断，另有七题截了 7/8。实测不发送时 finish_reason 全为 stop，无截断。" +
+        "三件 gpt 展品在 v1 下零截断，上限对它们从未生效，其回答在 v2 下依然成立，未重采。"],
       ["规范二", "system prompt 统一不用",
         "这是最大的混淆源。主数据集一律不发送 system prompt，给了身份设定的对照组另设。",
-        "一条必须写明的限制，不发送不等于服务端没注入。服务端自身的对话模板可能带默认身份设定，客户端无法观测。此项按未知记录，不假装干净。"],
+        "不发送不等于服务端没注入。v1 把这一项记为未知，v2 查清了并且能处理，分三种情况。" +
+        "自部署展品的 chat template 在未收到 reasoning_effort 时取默认值 xhigh，" +
+        "据此自插一段推理强度指令充当 system 块。模板只在 xhigh 与 low 两个分支生成这段文字，" +
+        "medium 两个分支都不进，system 块因此整段不输出，thinking 仍保持开启。" +
+        "v2 对这些展品发送 reasoning_effort 为 medium，唯一目的是拿到不含任何 system 提示词的干净 harness，" +
+        "不表示该展品的思考深度被调成中等。这不是推断，有三重证据。" +
+        "发送非法值时端点返回模板 raise_exception 的原文错误，证明该 kwarg 一路抵达模板。" +
+        "模板里所有 system 输出路径都被真值判断包着，这是模板层面的确定性行为。" +
+        "占位加哨兵指令在 temperature 0 下被严格照做，证明该部署的 system 槽位是活的，抑制生效可验证而非假设。" +
+        "经订阅账号中继的托管展品带厂商侧身份框架，A01 八次采样自述均为 ChatGPT 或 OpenAI，" +
+        "这一层剥不掉，因为拿不到 API 直连通路，按展品如实记录杂质，不假装干净。" +
+        "发送空字符串作为 system 内容不能抑制模板的默认段，实测无效。" +
+        "另有一条证据边界，让模型逐字引用自己收到的 system 消息，三次采样编出三个互不相同的版本，" +
+        "分别自称来自 Google、Gemini 与一段虚构的中文角色设定，没有一个对得上真实那段。" +
+        "所以行为服从是可靠证据，复述原文不是，本仓库不以模型自述作为 system 内容的判据。"],
       ["规范三", "对话模板按各模型当年原样复原",
         "GPT-2 时代没有对话模板，直接续写。Llama-2 用 [INST]，Llama-3 用它的 ChatML 变体，Qwen 有自己的 chat template。套错模板等于伪造展品行为。",
-        "本批展品全部经 OpenAI 兼容的 chat/completions 端点取回，模板由服务端决定，客户端不可见也不可控。这些展品的 chat_template_text 一律为 null，展签如实标注。"],
+        "本批展品全部经 OpenAI 兼容的 chat/completions 端点取回，模板由服务端决定，" +
+        "chat_template_text 一律为 null，客户端拿不到渲染后的完整文本。" +
+        "但 v2 起模板的一个开关是可知可控的，reasoning_effort 经 chat_template_kwargs 传入，" +
+        "各展品实际发送的值逐条记在下面的运行快照里。" +
+        "这比 v1 的完全不可见前进了一步，仍不等于模板全透明，如实标注边界。"],
       ["规范四", "记录完整运行环境",
         "权重来源与 hash、推理引擎与版本、精度、采样参数、采集日期。展品必须可复现，不可复现的东西不是档案，是创作。",
         "本批的诚实结论，端点不报引擎、版本、精度，权重不可得，因此全部展品 weights_sha256 为 null、reproducible 为 false。展签上有醒目的不可复现标注。"],
@@ -80,10 +141,18 @@ M.boot({
       ["追加第九条", "模型的输出形态原样保留",
         "某部署把规划性文字写进 content 字段，回答以 用户问 或 我需要 开头。这是该部署的真实输出形态，逐字保留并在展签标注。清理它等于策展人改写展品。",
         "本站所有回答块都按原样陈列，含 markdown 星号与列表符号，不做任何清理。"],
+      ["追加第十条", "展品身份写错了要留痕更正，不许静默改掉",
+        "2026-12-07 Owner 更正，flash-next 是 qwen3.8 flash next，不是 qwen3.8-27b。" +
+        "第一轮清单把它记成 qwen3.8-27b-q4 的另一部署形态，依据是端点别名里的 27b-q4 字样，" +
+        "那是路由命名，不代表实答模型。",
+        "这条是第七条的补充。第七条说身份以服务端回显为准，本条说回显和别名都不保证说清模型究竟是什么。" +
+        "展品的显示名与模型身份按更正后的事实写，更正过程记在数据里不删不改写，" +
+        "在展柜页该展品的展签上可以读到。exhibit_id 保持 flash-next 不变，" +
+        "前端按它写死，改它等于打断已上线的链接。"],
     ];
 
     var body = M.el("section");
-    body.innerHTML = '<div class="sec-head"><h2>九条</h2><span class="sec-head__note">前六条 v1 定，后三条本轮实测追加</span></div>' +
+    body.innerHTML = '<div class="sec-head"><h2>十条</h2><span class="sec-head__note">前六条 v1 定，后四条本轮实测追加</span></div>' +
       rules.map(function (r) {
         return '<div class="rule reveal"><div class="rule__n">' + r[0] + "</div><h3>" + r[1] + "</h3>" +
           "<p>" + r[2] + '</p><div class="meas"><div class="kicker">本批实况</div>' + r[3] + "</div></div>";
@@ -98,25 +167,32 @@ M.boot({
       "权重不可得，端点也不报引擎与精度。也就是说，别人拿同样的问题去问同一个端点，" +
       "有可能得到不同的回答，而我们无法证明差异来自哪里。</p>" +
       '<p style="margin-bottom:0">补上需要一条能拿到权重与运行环境的采集通路。在那之前，' +
-      '这些展品的价值在于「某年某月某端点答出了这个」，不在于「这个模型的权重必然答出这个」。' +
+      "这些展品的价值在于某年某月某端点答出了这个，不在于这个模型的权重必然答出这个。" +
       '详见 <a href="exhibit.html">展柜</a> 上每件展品底部的元数据。</p></div>';
     app.appendChild(gap);
 
     var ver = M.el("section");
-    var runs = (s.runs || []).map(function (r) {
+    var runRows = runs.map(function (r) {
+      var kw = r.chat_template_kwargs || {};
+      var kws = Object.keys(kw);
       return '<div class="list__row" style="cursor:default"><span class="list__key">' + M.esc(r.run_id) + "</span>" +
         '<span class="list__main"><span class="list__title" style="font-size:16px">' + M.esc(M.exhibitName(r.exhibit_id)) + "</span>" +
         '<span class="list__sub">回显 ' + M.esc(r.server_model_echo || "无") + " · " + M.esc(M.day(r.started_at)) +
-        " 至 " + M.esc(M.day(r.ended_at)) + "</span></span>" +
-        '<span class="list__val">t=' + M.esc(r.temperature) + " · n=" + M.esc(r.n_samples) +
-        " · max=" + M.esc(r.max_tokens) + "</span></div>";
+        " 至 " + M.esc(M.day(r.ended_at)) +
+        (kws.length ? " · chat_template_kwargs " + M.esc(kws.map(function (k) { return k + "=" + kw[k]; }).join(" ")) : "") +
+        (r.protocol_version_note_zh ? " · " + M.esc(r.protocol_version_note_zh) : "") +
+        "</span></span>" +
+        '<span class="list__val">v' + M.esc(r.protocol_version === undefined ? "?" : r.protocol_version) +
+        " · t=" + M.esc(val(r.temperature)) + " · n=" + M.esc(val(r.n_samples)) +
+        " · max=" + M.esc(val(r.max_tokens)) + "</span></div>";
     }).join("");
     ver.innerHTML =
-      '<div class="sec-head"><h2>运行快照</h2><span class="sec-head__note">data/runs.json 原样</span></div>' +
-      '<div class="list">' + runs + "</div>" +
+      '<div class="sec-head"><h2>运行快照</h2><span class="sec-head__note">data/runs.json 与答案行对账后</span></div>' +
+      '<div class="list">' + runRows + "</div>" +
       '<p class="meta" style="margin-top:20px">' +
       "引擎、版本、精度、硬件四项全部为 null，是因为端点不提供，不是没去取。" +
-      "system prompt 一项按未知记录，见规范二。</p>";
+      "v1 的运行记录早于 protocol_version 字段，按各自记录的 max_tokens=512 归入 v1，" +
+      "该上限对这三件展品从未生效。system prompt 一项见规范二。</p>";
     app.appendChild(ver);
   },
 });

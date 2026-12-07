@@ -2,20 +2,24 @@
   "promptset_version": "zh-1.0",
   "runs": [
     {
-      "ended_at": "2026-12-06T19:12:59Z",
+      "chat_template_kwargs": {
+        "reasoning_effort": "medium"
+      },
+      "ended_at": "2026-12-07T15:05:39Z",
       "engine": null,
       "engine_version": null,
       "exhibit_id": "flash-next",
       "hardware": null,
-      "max_tokens": 512,
+      "max_tokens": null,
       "n_samples": 8,
       "precision": null,
+      "protocol_version": "2",
       "run_id": "flash-next.zh-1.0.t1",
       "seed_policy": "not_sent",
       "server_model_echo": "flash-next",
       "started_at": "2026-12-06T15:27:51Z",
       "system_prompt": null,
-      "system_prompt_note_zh": "未发送 system prompt。但服务端自身的对话模板可能注入内容，客户端无法观测，此项按未知记录。",
+      "system_prompt_note_zh": "干净。客户端不发送 system 消息，且已用 chat_template_kwargs 抑制模板自插的 system 块。实测该部署的 system 槽位是活的（占位加哨兵指令在 temperature 0 下被严格照做），所以抑制生效是可验证的，不是假设。",
       "temperature": 1.0,
       "top_k": null,
       "top_p": null
@@ -79,21 +83,23 @@
     }
   ],
   "sampling": {
-    "max_tokens": 512,
+    "max_tokens": null,
+    "max_tokens_note_zh": "第一轮为 512。实测该上限切掉了馆藏的三分之一：512 条回答里 169 条 finish_reason 为 length，flash-next 一件占 45.9%（169/368），A14、A18、A20 三题 8 次全部被截，另有七题截了 7/8。展签上挂着的是句子正中被切断的文本。第二轮起不发送 max_tokens。实测不传时 finish_reason 全为 stop，无截断。三件 gpt 展品第一轮 0% 被截，上限对它们从未生效，其回答在新协议下依然成立，不必重采。",
     "n_samples": 8,
+    "protocol_version": "2",
     "seed_note_zh": "端点未声明支持 seed，故未发送该参数。可复现性因此受限，如实标注。",
     "seed_policy": "not_sent",
     "system_prompt": null,
-    "system_prompt_note_zh": "全馆统一不发送 system prompt。这是采集协议第 2 条选定的那一边，所有展品一致。但服务端自身的对话模板可能注入内容，客户端无法观测，此项按未知记录。",
+    "system_prompt_note_zh": "全馆统一不发送 system prompt。但客户端不发不等于端上就没有：自部署展品的对话模板在未收到 reasoning_effort 时会自插一段 system 块，已用 per-exhibit 的 chat_template_kwargs 抑制，见各展品的 system_prompt_purity_zh。经编码代理中继的托管展品带两层系统提示词，无法剥离，同样按展品记录。",
     "temperature": 1.0,
     "top_k": null,
     "top_p": null
   },
   "session": {
-    "ended_at": "2026-12-06T19:12:59Z",
+    "ended_at": "2026-12-07T15:05:39Z",
     "failed": 0,
-    "ok": 3,
-    "skipped_existing": 365,
-    "started_at": "2026-12-06T19:12:42Z"
+    "ok": 366,
+    "skipped_existing": 2,
+    "started_at": "2026-12-07T14:25:44Z"
   }
 }
