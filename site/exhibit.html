@@ -6,14 +6,15 @@
 <title>展品 · 大模型纪念馆</title>
 <link rel="preload" href="assets/fonts/noto-serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/memorial.css">
+<link rel="stylesheet" href="assets/memorial.css?v=20261228-md1">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <header id="masthead"></header>
 <main class="wrap" id="app"><p class="meta">载入中</p></main>
 <footer id="colophon"></footer>
-<script src="assets/memorial.js"></script>
+<script src="assets/markdown-it.min.js"></script>
+<script src="assets/memorial.js?v=20261228-md1"></script>
 <script>
 M.boot({
   active: "exhibit",
@@ -189,9 +190,8 @@ M.boot({
     }).length;
     var cutLine = cut
       ? "卡片上标注截断于 max_tokens 的，是回答撞上了输出上限，不是模型自己说完。本件展品有 " + cut + " 条。"
-      : "本件展品没有一条回答被截断，输出上限不发送，finish_reason 全部为 stop。";
-    var rawText = "下面每一条回答都按服务端返回的原样陈列，包括 markdown 星号、列表符号、错字，" +
-      "以及写在正文里的思考过程。清理它等于策展人改写展品。" + cutLine;
+      : "本件展品没有标记为长度截断的回答。";
+    var rawText = "回答默认渲染 Markdown，可切换查看服务端返回的原文。错字与写在正文里的思考过程均保留。" + cutLine;
 
     /* 一次只展开一道题。这件展品已经有几百条回答，
        全部铺开会让页面变成十几万像素长，观众找不到北。 */
@@ -203,7 +203,7 @@ M.boot({
     idxSec.style.marginBottom = "56px";
     idxSec.innerHTML =
       '<div class="sec-head"><h2>这道展品答过的题</h2><span class="sec-head__note">' +
-      pids.length + " 题 · 点进去看那 8 次</span></div>" +
+      pids.length + " 题 · 点进去看回答</span></div>" +
       '<div class="chips">' +
       pids.map(function (pid) {
         var p = M.prompt(pid);
@@ -228,7 +228,7 @@ M.boot({
         '<span class="sec-head__note">' + M.esc(current) + " · " + M.esc(p ? M.axisName(p.axis) : "") +
         " · 第 " + (pos + 1) + " / " + pids.length + " 题 · " + list.length + " 次</span></div>" +
         (p && p.intent_zh ? '<p class="meta" style="margin-bottom:22px">' + M.esc(p.intent_zh) + "</p>" : "") +
-        (dv ? '<div class="meta" style="margin-bottom:20px">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars +
+        (dv && dv.n >= 2 ? '<div class="meta" style="margin-bottom:20px">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars +
           "</b> 个 · 两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b> · 完全重复 <b>" +
           dv.exact_duplicate_pairs + "</b> 对 · 长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : "") +
         '<p class="meta" style="margin-bottom:24px;max-width:78ch">' + M.esc(rawText) + "</p>";

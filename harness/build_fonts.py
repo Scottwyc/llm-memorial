@@ -236,7 +236,7 @@ def write_face(specs):
     """
     begin = "/* == fonts:begin 由 harness/build_fonts.py 生成，勿手改 =="
     end = "/* == fonts:end == */"
-    body = [begin]
+    body = [begin + " */"]
     for s in specs:
         body.append('@font-face {')
         body.append('  font-family: "%s";' % s["family"])

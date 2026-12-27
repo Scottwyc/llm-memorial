@@ -27,7 +27,7 @@
   --page: 1240px;
 }
 
-/* == fonts:begin 由 harness/build_fonts.py 生成，勿手改 ==
+/* == fonts:begin 由 harness/build_fonts.py 生成，勿手改 == */
 @font-face {
   font-family: "Noto Serif SC";
   font-style: normal;
@@ -358,6 +358,17 @@ dl.meta-grid dd {
   transition: max-height 0.3s ease;
 }
 
+.answer__body--rendered { white-space: normal; }
+.answer__body--rendered p { margin: 0 0 0.8em; }
+.answer__body--rendered h1, .answer__body--rendered h2, .answer__body--rendered h3,
+.answer__body--rendered h4, .answer__body--rendered h5, .answer__body--rendered h6 { font-size: 1.1em; margin: 0.8em 0 0.35em; }
+.answer__body--rendered pre, .answer__body--rendered table { max-width: 100%; overflow-x: auto; }
+.answer__body--rendered pre { white-space: pre; background: var(--paper-2); padding: 12px; }
+.answer__body--rendered table { display: block; border-collapse: collapse; }
+.answer__body--rendered th, .answer__body--rendered td { border: 1px solid var(--rule); padding: 5px 10px; }
+.answer__body--rendered blockquote { margin: 0.8em 0; padding-left: 16px; border-left: 2px solid var(--rule-2); }
+.answer__view { border: 0; background: none; padding: 8px 0; color: var(--ink-2); cursor: pointer; }
+.answer__view:focus-visible { outline: 2px solid var(--vermilion); outline-offset: 2px; }
 .answer.open .answer__body { max-height: none; }
 
 .answer__body::after {

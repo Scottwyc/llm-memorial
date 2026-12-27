@@ -557,7 +557,11 @@ def build(report=False):
         for v in shipped_versions)
     breakdown = "，".join("v%s 覆盖 %d 件展品" % (v, len(per_version[v]))
                           for v in shipped_versions)
-    if shipped_versions == [PROTOCOL_VERSION]:
+    unknown_runs = [r for r in runs_payload.get("runs", [])
+                    if r.get("protocol_version") is None and r.get("exhibit_id") in collected]
+    if unknown_runs:
+        breakdown += "，另有 %d 条未归版运行记录" % len(unknown_runs)
+    if shipped_versions == [PROTOCOL_VERSION] and not unknown_runs:
         protocol_note = ("本页描述的采集规范为 v%s，馆内全部回答均在该规范下取回。"
                          % PROTOCOL_VERSION)
     else:

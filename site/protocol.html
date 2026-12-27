@@ -42,7 +42,7 @@ M.boot({
 
     var byVer = {};
     runs.forEach(function (r) {
-      var v = r.protocol_version === undefined ? "?" : r.protocol_version;
+      var v = r.protocol_version == null ? "未归版" : r.protocol_version;
       (byVer[v] = byVer[v] || []).push(r);
     });
     var vers = Object.keys(byVer).sort();
@@ -50,10 +50,8 @@ M.boot({
     var head = M.el("section");
     head.innerHTML =
       '<div class="kicker">采集规范 v' + M.esc(s.meta.protocol_version) + " · 题库 " + M.esc(s.meta.promptset_version) + "</div>" +
-      "<h1>跨模型比较时，只允许变一个变量</h1>" +
-      '<p class="lede" style="margin-top:22px">那个变量是模型本身。其余全部锁死。' +
-      "下面十条是硬规范，任何进入 data/ 的回答都必须满足，不满足的不进主数据集。" +
-      "这一页同时写清本批实测到了什么、又做不到什么。</p>";
+      "<h1>同一道题，回答为何不同？</h1>" +
+      '<p class="lede" style="margin-top:22px">我们尽量固定题目和采样条件。不同的对话模板、服务端提示词和输出上限也可能影响回答。下面十条记录采集方法，以及哪些差异还无法排除。</p>';
     app.appendChild(head);
 
     var mix = M.el("div", "note");
@@ -70,7 +68,7 @@ M.boot({
       var kwText = Object.keys(kw).length
         ? Object.keys(kw).map(function (k) { return k + " " + kw[k]; }).join(" ")
         : "未发送";
-      return '<div class="meta">v' + M.esc(v) + " · " + byVer[v].length + " 件展品" +
+      return '<div class="meta">' + (v === "未归版" ? "未归版" : "v" + M.esc(v)) + " · " + byVer[v].length + " 件展品" +
         " · max_tokens <b>" + M.esc(val(one.max_tokens)) + "</b>" +
         " · chat_template_kwargs <b>" + M.esc(kwText) + "</b>" +
         " · system prompt <b>" + (v === String(s.meta.protocol_version)
@@ -82,7 +80,7 @@ M.boot({
     strip.innerHTML =
       '<div class="kicker">本批实测参数</div>' +
       '<div class="meta" style="margin-bottom:8px">temperature <b>' + M.esc(val(common.temperature)) + "</b>" +
-      " · 每题 <b>" + M.esc(val(common.n_samples)) + "</b> 次" +
+      " · 完整批次目标每题 <b>8</b> 次，试采次数见运行快照" +
       " · top_p <b>未发送</b> · top_k <b>未发送</b> · seed <b>" + M.esc(common.seed_policy || "未记录") + "</b><br>" +
       "引擎 <b>" + M.dash(common.engine, "端点不报") + "</b> · 版本 <b>" + M.dash(common.engine_version, "端点不报") +
       "</b> · 精度 <b>" + M.dash(common.precision, "端点不报") + "</b> · 权重 SHA-256 <b>未记录</b></div>" +
@@ -140,7 +138,7 @@ M.boot({
         (s.meta.counts.exhibits_total - s.meta.counts.exhibits_collected) + " 件无法展出，逐件附了状态码，在展柜页可见。"],
       ["追加第九条", "模型的输出形态原样保留",
         "某部署把规划性文字写进 content 字段，回答以 用户问 或 我需要 开头。这是该部署的真实输出形态，逐字保留并在展签标注。清理它等于策展人改写展品。",
-        "本站所有回答块都按原样陈列，含 markdown 星号与列表符号，不做任何清理。"],
+        "回答默认渲染 Markdown 排版，可切换查看包含原始符号的完整文本。原始数据不做清理。"],
       ["追加第十条", "展品身份写错了要留痕更正，不许静默改掉",
         "2026-12-07 Owner 更正，flash-next 是 qwen3.8 flash next，不是 qwen3.8-27b。" +
         "第一轮清单把它记成 qwen3.8-27b-q4 的另一部署形态，依据是端点别名里的 27b-q4 字样，" +
@@ -182,7 +180,7 @@ M.boot({
         (kws.length ? " · chat_template_kwargs " + M.esc(kws.map(function (k) { return k + "=" + kw[k]; }).join(" ")) : "") +
         (r.protocol_version_note_zh ? " · " + M.esc(r.protocol_version_note_zh) : "") +
         "</span></span>" +
-        '<span class="list__val">v' + M.esc(r.protocol_version === undefined ? "?" : r.protocol_version) +
+        '<span class="list__val">' + (r.protocol_version == null ? "未归版" : "v" + M.esc(r.protocol_version)) +
         " · t=" + M.esc(val(r.temperature)) + " · n=" + M.esc(val(r.n_samples)) +
         " · max=" + M.esc(val(r.max_tokens)) + "</span></div>";
     }).join("");

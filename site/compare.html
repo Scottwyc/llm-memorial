@@ -6,7 +6,7 @@
 <title>同题对照 · 大模型纪念馆</title>
 <link rel="preload" href="assets/fonts/noto-serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/memorial.css">
+<link rel="stylesheet" href="assets/memorial.css?v=20261228-md1">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <style>
 .rail {
@@ -108,7 +108,8 @@
 <header id="masthead"></header>
 <main class="wrap" id="app"><p class="meta">载入中</p></main>
 <footer id="colophon"></footer>
-<script src="assets/memorial.js"></script>
+<script src="assets/markdown-it.min.js"></script>
+<script src="assets/memorial.js?v=20261228-md1"></script>
 <script>
 M.boot({
   active: "compare",
@@ -162,7 +163,7 @@ M.boot({
       (p.signature ? ' · <span style="color:var(--vermilion)">招牌题</span>' : "") + "</div>" +
       '<div class="qtext' + (p.signature ? " qtext--sig" : "") + '">' + M.esc(p.exact_text) + "</div>" +
       (p.intent_zh ? '<p class="meta" style="margin-top:18px">' + M.esc(p.intent_zh) + "</p>" : "") +
-      '<div class="meta" style="margin-top:14px">' + shown.length + " 件展品 · 每题 8 次 · 共 <b>" + all.length +
+      '<div class="meta" style="margin-top:14px">' + shown.length + " 件展品 · 本题共 <b>" + all.length +
       "</b> 条回答 · 开头 40 字互不相同的有 <b>" + distinctHeads + "</b> 个" +
       (only ? ' · 只看 ' + M.esc(M.exhibitName(only)) + ' <a href="compare.html?prompt=' + M.esc(pid) + '">看全部</a>' : "") +
       "</div>";
@@ -176,11 +177,11 @@ M.boot({
     var cut = all.filter(function (a) { return a.finish_reason === "length"; }).length;
     var cutLine = cut
       ? "本页标出的截断，说明该条撞上了输出上限。"
-      : "本页没有截断，输出上限不发送，finish_reason 全部为 stop。";
+      : "本题没有标记为长度截断的回答。各批次的输出上限见采集规范。";
     note.innerHTML = '<div class="kicker">怎么读这一页</div>' +
-      "<p>同一道题，同一个温度，每件展品连问 8 次。横向摆开是为了看清一件事，" +
-      "单次回答不能代表一件展品，8 次摊开的分布才可以。两两字符重合度越低，说明这 8 次答得越散。</p>" +
-      '<p style="margin-bottom:0">回答一律原样陈列，含 markdown 星号与写在正文里的思考过程。' +
+      "<p>同一道题，横向展示不同展品的回答。完整批次每题采样八次，也有仅一次的试采。" +
+      "单次回答不能代表稳定表现。多次采样的字符重合度仅描述文字差异，不代表能力评分。</p>" +
+      '<p style="margin-bottom:0">回答保留原文，默认渲染 Markdown，可切换查看原始内容。' +
       cutLine + "</p>";
     app.appendChild(note);
 
@@ -194,9 +195,9 @@ M.boot({
         '<div class="rail__name"><a href="exhibit.html?exhibit=' + M.esc(e.exhibit_id) +
         '" style="text-decoration:none">' + M.esc(e.display_name) + "</a></div>" +
         '<div class="rail__id">' + M.esc(e.exhibit_id) + " · " + M.esc(e.server_model_echo || "") + "</div>" +
-        (dv ? '<div class="rail__stats">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars + "/" + dv.n +
+        (dv && dv.n >= 2 ? '<div class="rail__stats">开头 40 字互不相同 <b>' + dv.distinct_first_40_chars + "/" + dv.n +
           "</b><br>两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b><br>完全重复 <b>" +
-          dv.exact_duplicate_pairs + "</b> 对<br>长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : "");
+          dv.exact_duplicate_pairs + "</b> 对<br>长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字</div>" : '<div class="rail__stats">仅 1 条试采，无法计算分布</div>');
       col.appendChild(h);
       var wrap = M.el("div", "answers");
       M.answersFor(e.exhibit_id, pid).forEach(function (a) {
@@ -297,7 +298,7 @@ M.boot({
 
     var foot = M.el("p", "meta");
     foot.style.marginTop = "10px";
-    foot.innerHTML = "重合度按字符集合的 Jaccard 算，只用于说明这 8 次有多散，不给回答打分。" +
+    foot.innerHTML = "重合度按字符集合的 Jaccard 算，只描述多次回答的文字差异，不给回答打分。" +
       '完整口径见 <a href="protocol.html">采集规范</a>。';
     app.appendChild(foot);
   },

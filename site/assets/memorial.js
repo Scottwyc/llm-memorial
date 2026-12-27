@@ -264,7 +264,12 @@
     return '<span class="badge badge--null">不可复现</span>';
   }
 
-  /* 一条模型回答。原样保留，含 markdown 星号与错字，不做任何清理 */
+  var markdown = typeof window.markdownit === "function"
+    ? window.markdownit({ html: false, linkify: false, breaks: false }) : null;
+  if (markdown) {
+    markdown.disable(["image", "link", "autolink"]);
+  }
+
   function answerCard(a, showExhibit) {
     var card = el("article", "answer reveal");
     var bar = el("div", "answer__bar");
@@ -277,9 +282,27 @@
       (a.echo_matches_declared === false ? '<span class="badge badge--red">回显不符</span>' : "");
     card.appendChild(bar);
 
-    var body = el("div", "answer__body");
-    body.textContent = a.text || "";
+    var body = el("div", "answer__body answer__body--rendered");
+    var original = a.text || "";
+    function render(raw) {
+      body.classList.toggle("answer__body--rendered", !raw && !!markdown);
+      if (raw || !markdown) body.textContent = original;
+      else body.innerHTML = markdown.render(original);
+    }
+    render(false);
     card.appendChild(body);
+    if (markdown) {
+      var view = el("button", "answer__view", "查看原文");
+      view.type = "button";
+      view.setAttribute("aria-pressed", "false");
+      view.addEventListener("click", function () {
+        var raw = view.getAttribute("aria-pressed") !== "true";
+        view.setAttribute("aria-pressed", String(raw));
+        view.textContent = raw ? "查看排版" : "查看原文";
+        render(raw);
+      });
+      card.appendChild(view);
+    }
 
     var long = (a.text || "").length > 620 || (a.text || "").split("\n").length > 9;
     if (long) {

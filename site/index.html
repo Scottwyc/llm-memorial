@@ -7,14 +7,23 @@
 <meta name="description" content="模型权重会消失。这里存的是模型在它那个年代对同一批问题的真实回答。">
 <link rel="preload" href="assets/fonts/noto-serif-sc-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/memorial.css">
+<link rel="stylesheet" href="assets/memorial.css?v=20261228-md1">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+.hall {display:grid;grid-template-columns:1.25fr 1fr;gap:6%;align-items:center;padding-top:5vw}
+.entry {border:1px solid var(--rule-2);border-top:3px solid var(--vermilion);padding:clamp(20px,3vw,44px);background:#fffaf0;box-shadow:5px 6px var(--paper-3)}
+.entry p {font-size:clamp(21px,2vw,29px);line-height:1.6;margin:1.3em 0;overflow-wrap:anywhere}
+.entry a {background:var(--ink);color:var(--paper)}
+.entry a:hover {background:var(--vermilion)}
+@media(max-width:800px){.hall{grid-template-columns:100%;gap:24px}.hall .lede{font-size:16px}.hall .meta{overflow-wrap:anywhere}}
+</style>
 </head>
 <body>
 <header id="masthead"></header>
 <main class="wrap" id="app"><p class="meta">载入中</p></main>
 <footer id="colophon"></footer>
-<script src="assets/memorial.js"></script>
+<script src="assets/markdown-it.min.js"></script>
+<script src="assets/memorial.js?v=20261228-md1"></script>
 <script>
 M.boot({
   active: "index",
@@ -37,6 +46,29 @@ M.boot({
       " · 馆藏回答 <b>" + c.answers + "</b> 条" +
       " · 数据集 " + M.esc(s.meta.dataset_version) + " · 生成于 " + M.esc(s.meta.generated_at) +
       "</div>";
+    var questions = s.prompts.filter(function (p) { return Object.keys(M.coverageOf(p.prompt_id)).length; });
+    if (questions.length) {
+      var entry = M.el("aside", "entry");
+      entry.innerHTML = '<div class="kicker">甲集 · 随机翻阅</div><p aria-live="polite"></p><div class="chips"><a class="btn">读原答 →</a><button class="btn">换一题</button></div>';
+      var current = questions.find(function (p) { return p.signature; }) || questions[0];
+      function showQuestion(p) {
+        current = p;
+        entry.querySelector("p").textContent = p.exact_text;
+        var link = entry.querySelector("a");
+        link.href = "compare.html?prompt=" + encodeURIComponent(p.prompt_id);
+        link.textContent = "读 " + Object.keys(M.coverageOf(p.prompt_id)).length + " 件展品的回答 →";
+      }
+      entry.querySelector("button").disabled = questions.length < 2;
+      entry.querySelector("button").onclick = function () {
+        var rest = questions.filter(function (p) { return p !== current; });
+        showQuestion(rest[Math.floor(Math.random() * rest.length)]);
+      };
+      showQuestion(current);
+      var intro = M.el("div");
+      while (hall.firstChild) intro.appendChild(hall.firstChild);
+      hall.appendChild(intro);
+      hall.appendChild(entry);
+    }
     app.appendChild(hall);
 
     /* ---- 那条主轴，必须出现在入口页 ---- */
@@ -52,11 +84,10 @@ M.boot({
       var ids = Object.keys(cov);
       sec.innerHTML =
         '<div class="sec-head"><h2>招牌题</h2><span class="sec-head__note">' +
-        M.esc(sig.prompt_id) + " · " + ids.length + " 件展品 × 每题 8 次 = " +
+        M.esc(sig.prompt_id) + " · " + ids.length + " 件展品 · 共 " +
         ids.reduce(function (a, k) { return a + cov[k]; }, 0) + " 条回答</span></div>" +
         '<div class="qtext qtext--sig" style="margin-bottom:14px">' + M.esc(sig.exact_text) + "</div>" +
-        '<p style="margin-bottom:30px;max-width:52ch">同一道题，同一温度，每件展品连问 8 次。' +
-        "单次回答不算展品，算展品的是这 8 次摊开的分布。</p>";
+        '<p style="margin-bottom:30px;max-width:52ch">同一道题，不同展品分别给出自己的回答。完整批次每题采样八次，试采数量另行标明。</p>';
 
       var grid = M.el("div", "cols");
       ids.sort().forEach(function (id) {
@@ -68,10 +99,10 @@ M.boot({
         head.textContent = id;
         col.appendChild(head);
         if (a) col.appendChild(M.answerCard(a, false));
-        if (dv) {
+        if (dv && dv.n >= 2) {
           var st = M.el("div", "meta");
           st.style.marginTop = "10px";
-          st.innerHTML = "8 次里开头 40 字互不相同 <b>" + dv.distinct_first_40_chars + "</b> 个" +
+          st.innerHTML = dv.n + " 次里开头 40 字互不相同 <b>" + dv.distinct_first_40_chars + "</b> 个" +
             " · 两两字符重合度均值 <b>" + dv.mean_pairwise_jaccard + "</b>" +
             " · 完全重复 <b>" + dv.exact_duplicate_pairs + "</b> 对" +
             " · 长度 <b>" + dv.length_min + "–" + dv.length_max + "</b> 字";
