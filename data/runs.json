@@ -5,7 +5,7 @@
       "run_id": "qwen4-35b-a3b.zh-1.0.partial",
       "exhibit_id": "qwen4-35b-a3b",
       "protocol_version": null,
-      "protocol_version_note_zh": "部分采集，未按 v2 归版。原生模板自动生成推理强度系统头，与 v2 的抑制条件不同，按 Owner 决定保留并如实记录。",
+      "protocol_version_note_zh": "未按 v2 归版。原生模板自动生成推理强度系统头，与 v2 的抑制条件不同，按用户决定保留并如实记录。",
       "engine": "strata",
       "engine_version": null,
       "precision": "q4_k_xl 量化（取自端点模型名）",
@@ -20,15 +20,15 @@
       "system_prompt_note_zh": "客户端未发送 system，但原生模板自动生成推理强度系统头，无法剥离。",
       "server_model_echo": "qwen4-35b-a3b-ud-q4_k_xl",
       "started_at": "2026-12-27T20:12:10Z",
-      "ended_at": "2026-12-27T20:51:03Z",
-      "answer_rows": 207,
-      "reconciled_from_rows_zh": "计划 368 条（26 题 × 8 次，A26 采到 7 次即止），实际落盘 207 条，零失败零截断。采集按 Owner 要求中断，运行记录由答案行对账补齐。"
+      "ended_at": "2026-12-28T00:59:17Z",
+      "answer_rows": 368,
+      "reconciled_from_rows_zh": "分两阶段采集：首阶段 207 条，续采 161 条；共 46 题、每题 8 次，368 条均正常结束。运行时间按答案行对账。"
     },
     {
-      "run_id": "gpt-6.3-astra.zh-1.0.pilot",
+      "run_id": "gpt-6.3-astra.zh-1.0.t1",
       "exhibit_id": "gpt-6.3-astra",
       "protocol_version": null,
-      "protocol_version_note_zh": "单次试采，未达到每题八次的采集目标，采集通路与完整批次不同。",
+      "protocol_version_note_zh": "未按 v2 归版。经订阅专用 Responses API 通路取回，未显式发送 temperature（逐条校验回显 1.0），且托管服务端可能存在不可剥离的系统指令，按证据边界如实记录。",
       "engine": null,
       "engine_version": null,
       "precision": null,
@@ -37,13 +37,15 @@
       "top_p": null,
       "top_k": null,
       "max_tokens": null,
-      "n_samples": 1,
+      "n_samples": 8,
       "seed_policy": "not_sent",
       "system_prompt": null,
-      "system_prompt_note_zh": "客户端未发送 system，服务端隐藏指令未知。",
+      "system_prompt_note_zh": "客户端未发送 system，经订阅账号中继取回，服务端隐藏指令不可观测。",
       "server_model_echo": "gpt-6.3-astra",
       "started_at": "2026-12-27T19:55:39Z",
-      "ended_at": "2026-12-27T19:55:48Z"
+      "ended_at": "2026-12-28T15:25:45Z",
+      "answer_rows": 368,
+      "reconciled_from_rows_zh": "分两阶段完成：首轮试采 A06 第 1 次（1 条，2026-12-27T19:55:39Z），同形态续采其余 367 条（2026-12-28T13:56:10Z – 2026-12-28T15:25:45Z）；共 46 题、每题 8 次，0 失败、0 空文本、0 工具调用，回显全部一致。"
     },
     {
       "chat_template_kwargs": {

@@ -28,7 +28,7 @@
       "endpoint_model_id_note_zh": "端点回显带部署量化后缀 ud-q4_k_xl，与显示名指同一模型。",
       "tier": "self_hosted_open_weights",
       "status": "live",
-      "metadata_note_zh": "部分采集 207/368：按 Owner 要求于 A26 第 7 次采样处停止。权重 hash、引擎版本未记录，不填。",
+      "metadata_note_zh": "分两阶段完成 368/368 条采集，覆盖 46 题、每题 8 次。权重 hash、引擎版本未记录，不填。",
       "system_prompt_purity_zh": "不干净但如实披露。客户端不发送 system 消息，但该部署的原生模板自动生成推理强度系统头，无法剥离。按 Owner 决定保留原生模板采集，系统头状态记入运行记录。",
       "provenance_note_zh": "自有 GPU 上的 Strata 引擎部署，经本地回环端点取回。上游许可未核实。"
     },
@@ -42,10 +42,10 @@
       "release_date": null,
       "weights_mirrored": false,
       "reproducible": false,
-      "prompt_scope": ["A06"],
-      "metadata_note_zh": "试采仅一题一次，未达到每题八次的采集目标。发布日期、权重及运行环境未核实。",
-      "provenance_note_zh": "经订阅通路取回，上游回显模型名。一次客户端请求，内部重试次数未核实。",
-      "system_prompt_purity_zh": "客户端未发送系统消息，托管服务端可能存在不可见的系统指令，无法验证或剥离。"
+      "prompt_scope": "full",
+      "metadata_note_zh": "已完成 368/368 条采集，覆盖 46 题、每题 8 次（A06 第 1 次为首轮试采保留，其余 367 次同形态续采）。发布日期、权重及运行环境不可得，不填。",
+      "provenance_note_zh": "闭源托管，经订阅专用 Responses API 通路取回；逐条校验回显 model=gpt-6.3-astra、temperature=1.0、status=completed、无工具调用。仅允许连接握手层内部重试。",
+      "system_prompt_purity_zh": "不可剥离。客户端未发送系统消息，经订阅账号中继取回，托管服务端可能存在不可见的系统指令（回答带厂商侧身份框架），无法验证或剥离。"
     },
     {
       "exhibit_id": "gpt-6.2-astra",
